@@ -94,7 +94,7 @@ if [[ "${1:-}" == --quick ]]; then
     echo "  skip  --quick"
 elif [[ ! -f ../rz-tmux-zengarden/tmux.conf ]]; then
     fail "the tests need the checkout ../rz-tmux-zengarden"
-elif python3 -W ignore -m unittest discover -s tests; then
+elif python3 tests/run.py; then
     pass "tests"
 else
     fail "tests"

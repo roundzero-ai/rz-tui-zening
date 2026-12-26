@@ -37,7 +37,7 @@ install_core_packages() {
         fi
     fi
 
-    install_pkg tmux || die "tmux is needed."
+    setup_tmux || die "tmux is needed."
 }
 
 install_oh_my_posh() {

@@ -42,8 +42,8 @@ class Home(unittest.TestCase):
         return {**keep, "PATH": path, "HOME": str(self.home), "SHELL": shutil.which(shell) or "/bin/bash", "TMUX_TMPDIR": str(self.home),
                 "TERM": "xterm-256color", "HISTFILE": str(self.home / ".history"), **more}
 
-    def setup_sh(self, *args, shell="bash"):
-        done = subprocess.run(["bash", str(REPO / "setup.sh"), "--headless", "--local", *args], env=self.env(shell), stdin=subprocess.DEVNULL,
+    def setup_sh(self, *args, shell="bash", tmux=False, **env):
+        done = subprocess.run(["bash", str(REPO / "setup.sh"), "--headless", "--local", *([] if tmux else ["--keep-tmux"]), *args], env=self.env(shell, **env), stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, timeout=600)
         self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-3000:])
         return done.stdout
@@ -120,6 +120,33 @@ class Setup(Home):
         self.setup_sh()
         self.assertEqual(mine.read_text(), "# mine\n")
 
+    @unittest.skipIf(MAC, "Linux only: on a Mac brew does it")
+    def test_a_newer_tmux_waits_for_the_running_one(self):
+        """An old tmux (3.4, played by a script), our release from GitHub, and no session that gets lost."""
+        bin_ = self.home / ".local/bin"
+        old = self.home / "old"
+        old.mkdir()
+        (old / "tmux").write_text("#!/bin/sh\n[ \"$1\" = -V ] && { echo tmux 3.4; exit; }\n[ -e ~/running ]\n")
+        (old / "tmux").chmod(0o755)
+        path = f"{bin_}:{old}:{os.environ['PATH']}"
+        version = lambda p: subprocess.run([str(p), "-V"], capture_output=True, text=True).stdout.strip()
+        (self.home / "running").touch()
+        self.assertIn("stays", self.setup_sh(tmux=True, PATH=path))
+        self.assertEqual((version(bin_ / "tmux.next"), (bin_ / "tmux").exists()), ("tmux 3.8a", False))
+        self.assertIn("waits until", self.setup_sh(tmux=True, PATH=path))
+        login = lambda: self.talk("bash", SSH_TTY="/dev/pts/x", PATH=path)
+        login()
+        self.assertFalse((bin_ / "tmux").exists(), "the old one still runs")
+        (self.home / "running").unlink()
+        login()
+        self.assertEqual((version(bin_ / "tmux"), (bin_ / "tmux.next").exists()), ("tmux 3.8a", False))
+        self.assertIn("already installed", self.setup_sh(tmux=True, PATH=path))
+        # Nothing runs: in place at once
+        subprocess.run([str(bin_ / "tmux"), "kill-server"], env=self.env(), capture_output=True)
+        (bin_ / "tmux").unlink()
+        self.setup_sh(tmux=True, PATH=path)
+        self.assertEqual(version(bin_ / "tmux"), "tmux 3.8a")
+
     def test_a_changed_block_stays_and_is_named(self):
         rc = self.home / ".bashrc"
         rc.write_text(old_rc("bash", self.home).replace("exec tmux attach", "exec tmux attach -d"))
@@ -155,6 +182,44 @@ class Shell(Home):
         os.chdir(self.home)
         self.addCleanup(os.chdir, REPO)
         return super().talk(shell, *lines, **more)
+
+    def test_a_lost_connection_or_a_crash_leaves_nothing_switched_on(self):
+        """In a real tmux: what a far tmux or an agent switches on, and then it is gone."""
+        modes = "".join(f"\\033[?{n}h" for n in (1049, 1000, 1002, 1003, 1006, 1004, 2004, 1)) + "\\033=\\033[>4;2m\\033[?25l\\033[3;20r\\033[31m"
+        self.program("ssh", f"printf '{modes}'; sleep 0.3; [ \"$1\" = crash ] && kill -9 $$; exit ${{1:-255}}")
+        self.program("agent", f"printf '{modes.replace(chr(92) + '033[?1049h', '')}'; sleep 0.3; kill -9 $$")
+        for shell in SHELLS:
+            for command, code in (("ssh", 255), ("ssh crash", 137), ("agent", 137)):
+                with self.subTest(shell=shell, command=command):
+                    env = self.env(shell, ZEN_NO_TMUX="1", TMUX_TMPDIR=str(self.home), TERM="xterm-256color")
+                    tmux = lambda *a: subprocess.run(["tmux", "-L", "lost", *a], env=env, cwd=self.home, capture_output=True, text=True).stdout.rstrip("\n")
+                    self.addCleanup(tmux, "kill-server")
+                    tmux("-f", "/dev/null", "new-session", "-d", "-x", "100", "-y", "30", f"exec {shell} -i")
+                    tmux("set", "-g", "focus-events", "on")
+                    time.sleep(2)
+                    tmux("send-keys", f"{command}; echo code-$?", "Enter")
+                    end = time.time() + 15
+                    while f"code-{code}" not in tmux("capture-pane", "-p") and time.time() < end:
+                        time.sleep(0.2)
+                    time.sleep(0.5)
+                    self.assertIn(f"code-{code}", tmux("capture-pane", "-p"))
+                    state = "alt=#{alternate_on} mouse=#{mouse_any_flag} keys=#{keypad_flag}#{keypad_cursor_flag}"
+                    if shell == "bash":              # zsh's own line editor may use the key modes
+                        self.assertEqual(tmux("display-message", "-p", state), "alt=0 mouse=0 keys=00")
+                    self.assertEqual(tmux("display-message", "-p", "#{alternate_on}#{mouse_any_flag}#{cursor_flag}"), "001")
+                    if command != "agent":
+                        self.assertEqual(tmux("display-message", "-p", "#{scroll_region_upper}-#{scroll_region_lower}"), "0-29")
+                    tmux("kill-server")
+                    # Reports of tab changes have no flag to ask for: look at what the shell sends
+                    out = self.talk(shell, f"{command}; true", wait=1.5)
+                    self.assertGreater(out.rfind(b"\x1b[?1004l"), out.rfind(b"\x1b[?1004h"))
+
+    def test_ssh_that_ends_well_touches_nothing(self):
+        self.program("ssh", "echo hello; exit ${1:-0}")
+        for shell in SHELLS:
+            out = self.talk(shell, "ssh 3; echo code-$?")
+            self.assertIn(b"code-3", out)
+            self.assertNotIn(b"\x1b[?1049l", out)
 
     def test_a_long_command_rings_and_a_short_one_does_not(self):
         for shell in SHELLS:
@@ -237,7 +302,7 @@ insteadOf = https://github.com/roundzero-ai/
         (self.home / "bin").mkdir()
         self.ssh("exec bash -c \"$1\"")
         (self.home / ".config/zening").mkdir(parents=True)
-        (self.home / ".config/zening/machines").write_text("mini=me@mini.example --headless  # a comment\n")
+        (self.home / ".config/zening/machines").write_text("mini=me@mini.example --headless --keep-tmux  # a comment\n")
         self.checkout = self.home / "Workspace/rz-tui-zening"
 
     def ssh(self, last):
@@ -268,7 +333,7 @@ shift
 
     def test_the_machine_we_are_on_needs_no_ssh(self):
         self.assertEqual(self.sync()[0], 0)
-        (self.home / ".config/zening/machines").write_text(f"me@{os.uname().nodename} --headless\n")
+        (self.home / ".config/zening/machines").write_text(f"me@{os.uname().nodename} --headless --keep-tmux\n")
         self.ssh("exit 255")
         code, out = self.sync()
         self.assertEqual(code, 0, out)

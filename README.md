@@ -47,6 +47,7 @@ bash setup.sh [--headless] [--no-ghostty] [--no-fonts] [--yazi] [--local] [--dry
 | `--no-ghostty` | Skip Ghostty installation and config deployment |
 | `--no-fonts` | Skip JetBrainsMono Nerd Font installation |
 | `--yazi` | Install [yazi](https://github.com/sxyazi/yazi) + [lazygit](https://github.com/jesseduffield/lazygit), deploy yazi config to `~/.config/yazi/`, add `y` shell wrapper, and add in-yazi `g l` lazygit shortcut (opt-in) |
+| `--keep-tmux` | Leave the tmux of this machine as it is |
 | `--local` | Use a sibling `../rz-tmux-zengarden` checkout instead of the GitHub cache — for testing unpushed tmux-zengarden changes end-to-end |
 | `--dry-run` | Report every install/deploy/RC-patch that would happen without changing anything |
 
@@ -114,7 +115,7 @@ bash setup.sh --yazi
 
 | Component | macOS (zsh) | Linux (bash) | Headless (`--headless`) |
 |---|---|---|---|
-| tmux | ✓ | ✓ | ✓ |
+| tmux | ✓ (brew) | ✓ current¹ | ✓ current¹ |
 | oh-my-posh | ✓ | ✓ | ✓ |
 | tmux ZenGarden config | ✓ | ✓ | ✓ |
 | zsh-autosuggestions | ✓ | — (bash) | — |
@@ -122,6 +123,10 @@ bash setup.sh --yazi
 | Ghostty | ✓ brew cask | ✓ pkg manager / snap | — |
 | yazi | opt-in `--yazi` | opt-in `--yazi` | opt-in `--yazi` |
 | lazygit | opt-in `--yazi` | opt-in `--yazi` | opt-in `--yazi` |
+
+¹ Distributions ship a tmux that is years old. On Linux (x86_64, aarch64) setup puts [our build](build/tmux.sh) of the official
+release into `~/.local/bin`, checked by its SHA-256 and without sudo; `--keep-tmux` leaves yours alone. While an old tmux runs,
+the new one waits and takes over at the first login after that has ended. On a Mac you are only told: `brew upgrade tmux`.
 
 ---
 
@@ -160,7 +165,7 @@ changed stays, and setup names it) and keeps a copy of the file beside it.
 | Part | What it does |
 |---|---|
 | tmux by itself | In Ghostty and over ssh: joins the live session, else starts one named after the machine. When tmux cannot start you get a plain shell. Once without: `ZEN_NO_TMUX=1` |
-| `ssh` | Clears leftover mouse codes after a lost connection. Keeps ssh's exit status and adds nothing to piped output, so scripts and agents can rely on it |
+| `ssh` | After a lost connection the terminal is clean again: no stray characters from mouse, tab changes or keys, no leftover full screen. Keeps ssh's exit status and adds nothing to piped output, so scripts and agents can rely on it |
 | `zen` | `zen keys`, `zen go NAME`, `zen ssh TARGET` ([more](https://github.com/roundzero-ai/rz-tmux-zengarden#machines)) |
 | `y` | yazi, staying in the folder where you left it |
 | Long commands | 30 s or more (`ZEN_BELL_AFTER`): marks the window `●` if you are elsewhere |

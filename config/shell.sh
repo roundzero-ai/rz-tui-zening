@@ -26,19 +26,40 @@ if [ -z "${TMUX:-}" ]; then
     export TERM=xterm-256color     # known everywhere, unlike xterm-ghostty; inside tmux its own name stays
     if [ -z "${ZEN_NO_TMUX:-}" ] && [ -t 0 ] && [ -t 1 ] && command -v tmux >/dev/null 2>&1 &&
         { [ -n "${SSH_TTY:-}" ] || [ "${TERM_PROGRAM:-}" = ghostty ]; }; then
+        # A newer tmux waits for the old one to end (lib/tmux.sh)
+        if [ -x "$HOME/.local/bin/tmux.next" ] && ! tmux has-session 2>/dev/null; then
+            mv -f "$HOME/.local/bin/tmux.next" "$HOME/.local/bin/tmux" && hash -r
+        fi
         if tmux has-session 2>/dev/null; then tmux attach; else tmux new-session -s "$(hostname -s)"; fi && exit
         echo "tmux did not start; this is a plain shell."
     fi
 fi
 
-# ── ssh: leave no mouse codes behind after a lost connection ─
-# Only on a terminal, and with ssh's own exit status: scripts and agents use
-# this function too.
+# ── No stray characters after a lost connection or a crash ───
+# A program that dies cannot switch off what it switched on: reports of mouse,
+# clicks and tab changes, its own encoding of keys. Those then appear as text
+# (^[[I, 35;10;10M, 5;99~). Before every prompt they are switched off here.
+_zen_reset() {
+    [ -t 1 ] && printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l\033[?1004l\033[?2031l\033[>4m\033[0m\033[?1l\033>\033[?25h'
+}
+# After a lost connection also: leave the far side's full screen, its scroll
+# area, colours and cursor, and drop what arrived in the meantime.
+_zen_lost() {
+    local REPLY
+    printf '\033[?1049l\0337\033[r\0338\033[0m\033(B\017\033[0 q\033[<9u\r'
+    _zen_reset
+    [ -t 0 ] || return 0
+    if [ -n "${ZSH_VERSION:-}" ]; then while read -r -s -k 1 -t 0.05; do :; done
+    else while read -r -s -n 1 -t 0.05; do :; done; fi 2>/dev/null
+}
+
+# ssh with its own exit status: scripts and agents use this function too.
+# 255 is ssh's own end (connection lost, or ~.); above 128, killed.
 # (Written as `function` so that an alias of the same name is no syntax error; the alias wins.)
 function ssh {
     local code=0
     TERM=xterm-256color command ssh "$@" || code=$?
-    [ -t 1 ] && printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l'
+    [ "$code" -gt 128 ] && [ -t 1 ] && _zen_lost
     return "$code"
 }
 
@@ -77,6 +98,7 @@ _zen_start=
 _zen_done() {
     [ -n "$_zen_start" ] && [ $((SECONDS - _zen_start)) -ge "$_zen_long" ] && printf '\a'
     _zen_start=
+    _zen_reset
 }
 if [ -n "${ZSH_VERSION:-}" ]; then
     _zen_short "${HISTSIZE:-}" && HISTSIZE=50000
