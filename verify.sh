@@ -80,12 +80,13 @@ else
 fi
 
 # Addresses and home folders; and, where the list of machines exists, every name in it
+# (the public GitHub name is no leak)
 private='(^|[^0-9.])(10|127|192\.168|172\.(1[6-9]|2[0-9]|3[01]))(\.[0-9]{1,3}){2,3}([^0-9]|$)|/(Users|home)/[a-z]'
 if found=$(git grep -nIE "$private" -- . ':!verify.sh'); then fail "private address or folder:"; echo "$found"; else pass "no addresses, no home folders"; fi
 machines="$HOME/.config/zening/machines"
 if [[ -r "$machines" ]]; then
     names=$(sed 's/#.*//' "$machines" | awk 'NF {print $1}' | tr '=@' '\n\n' | grep -E '.{4,}' | sort -u)
-    if [[ -n "$names" ]] && git grep -qIwF "$names"; then fail "a name from $machines is in this repo"; else pass "no machine of yours is named"; fi
+    if [[ -n "$names" ]] && git grep -hI '' | sed 's/roundzero-ai//g' | grep -wF "$names" >/dev/null; then fail "a name from $machines is in this repo"; else pass "no machine of yours is named"; fi
 fi
 
 echo "==> 4/4 tests"
