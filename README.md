@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/boo
 ```
 
 No `curl` yet (Ubuntu desktop)? `sudo apt-get install -y curl` first. Every change is tested on [new machines](.github/workflows/fresh.yml):
-Ubuntu 22.04 and 24.04, Debian 12 and Fedora; the same test for a new Mac is there, but has not run through yet.
+Ubuntu 22.04 and 24.04, Debian 12, Fedora (seconds), and macOS 15 and 26 without Homebrew and Apple's tools (about five minutes).
 
 Or manually:
 
