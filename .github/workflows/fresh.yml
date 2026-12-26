@@ -12,6 +12,9 @@ concurrency:
   group: fresh-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   linux:
     timeout-minutes: 15
@@ -20,21 +23,27 @@ jobs:
       matrix:
         image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']
         runner: [ubuntu-latest]
+        password: ['']
         include:
           - { image: 'ubuntu:24.04', runner: ubuntu-24.04-arm }
+          - { image: 'ubuntu:24.04', runner: ubuntu-latest, password: 1 }
+          - { image: 'fedora:latest', runner: ubuntu-latest, password: 1 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - run: git checkout -q -B main && docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} /repo/tests/fresh.sh
+      - uses: actions/checkout@v5
+      - run: git checkout -q -B main && docker run --rm -e PASSWORD=${{ matrix.password }} -v "$PWD:/repo:ro" ${{ matrix.image }} /repo/tests/fresh.sh
 
   mac:
     strategy:
       fail-fast: false
       matrix:
         runner: [macos-15, macos-26]
+        password: ['', 1]
+        exclude:
+          - { runner: macos-15, password: 1 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Make it a new Mac, without Homebrew and Apple's command line tools
         run: |
           git checkout -q -B main
@@ -43,5 +52,14 @@ jobs:
           sudo mkdir /Applications/away && sudo mv /Applications/Xcode*.app /Applications/away/
           sudo xcode-select --reset
           xcode-select -p && exit 1 || echo "no tools, as on a new Mac"
-      - run: SHELL=/bin/zsh /bin/bash tests/fresh.sh here
+      - if: ${{ !matrix.password }}
+        run: SHELL=/bin/zsh /bin/bash tests/fresh.sh here
+        timeout-minutes: 40
+      - name: The same as a person with a password
+        if: ${{ matrix.password }}
+        run: |
+          sudo sysadminctl -addUser me -password new-machine -admin -shell /bin/zsh
+          sudo createhomedir -c -u me >/dev/null
+          cp -R "$PWD" /tmp/repo && chmod -R a+rX /tmp/repo
+          expect /tmp/repo/tests/password.exp /tmp/repo
         timeout-minutes: 40

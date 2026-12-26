@@ -2,7 +2,7 @@
 # ============================================================
 #  tui_zening — verification gate
 #
-#  Must pass before any commit is pushed (see CLAUDE.md).
+#  Must pass before any commit is pushed (see AGENTS.md).
 #  Also run by CI (.github/workflows/verify.yml).
 #
 #    1. syntax of every shell script, and shellcheck (when installed)
@@ -63,11 +63,19 @@ fi
 rm -rf "$FAKE_HOME"
 
 echo "==> 3/4 repo invariants"
-if [[ -L AGENTS.md && "$(readlink AGENTS.md)" == "CLAUDE.md" ]]; then
-    pass "AGENTS.md is a symlink to CLAUDE.md"
+if [[ -L CLAUDE.md && "$(readlink CLAUDE.md)" == "AGENTS.md" ]]; then
+    pass "CLAUDE.md is a symlink to AGENTS.md"
 else
-    fail "AGENTS.md must be a symlink to CLAUDE.md"
+    fail "CLAUDE.md must be a symlink to AGENTS.md"
 fi
+# The boundary: only the interface of tmux-zengarden is used, and no key or option of tmux is set here
+code=(setup.sh bootstrap.sh sync-fleet.sh lib/*.sh config/shell.sh)
+if found=$(grep -noE '(\$ZENGARDEN_DIR|\.tmux/scripts|tmux-zengarden)/[A-Za-z._-]+' "${code[@]}" | grep -vE '/(tmux\.conf|ghostty-keys\.conf|deploy\.sh|zen\.sh|\.git)$'); then
+    fail "more of tmux-zengarden is used than its interface:"; echo "$found"
+else pass "uses only the interface of tmux-zengarden"; fi
+if found=$(grep -nE 'tmux +(-[A-Za-z]+ +)*(bind|bind-key|unbind|unbind-key|set|set-option|setw|set-window-option|set-hook|source|source-file) ' "${code[@]}" | grep -vE '^[^:]+:[0-9]+: *#'); then
+    fail "tmux is configured here; that belongs to tmux-zengarden:"; echo "$found"
+else pass "sets no tmux option, binds no key"; fi
 if grep -q '^config-file = ?zengarden-keys.conf' config/ghostty; then
     pass "config/ghostty includes zengarden-keys.conf"
 else
