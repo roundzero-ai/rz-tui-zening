@@ -37,12 +37,13 @@ fetch() {   # name file
     return 1
 }
 
+# yazi has changed its wording once already: the first thing that looks like a version
 version_of() {
     case "$1" in
         oh-my-posh) oh-my-posh version ;;
-        yazi)       yazi --version | awk '{print $2}' ;;
-        lazygit)    lazygit --version | sed 's/.*, version=//; s/,.*//' ;;
-    esac 2>/dev/null
+        lazygit)    lazygit --version | sed 's/.*, version=//' ;;
+        *)          "$1" --version ;;
+    esac 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | sed -n 1p
 }
 
 # The newer of the two is the first

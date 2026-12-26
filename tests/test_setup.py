@@ -195,6 +195,23 @@ class Setup(Home):
         self.assertIn("✓ oh-my-posh 9.0.12", self.download("install_program oh-my-posh", None).stdout)
         self.assertFalse(ours.exists())
 
+    def test_versions_are_read_however_they_are_written(self):
+        for name, says, version in (("yazi", "Yazi 26.5.6 (aa52643 2026-05-05)", "26.5.6"), ("yazi", "Yazi\\n    Version: 26.9.1 (8dd895c 2026-09-01)\\n    OS: 1.2", "26.9.1"),
+                                    ("lazygit", "commit=3c, build date=2026-12-12T15:22:26Z, build source=binaryRelease, version=0.68.0, os=linux, git version=2.43.0", "0.68.0")):
+            (self.home / "fake").mkdir(exist_ok=True)
+            (self.home / "fake" / name).write_text(f"#!/bin/sh\nprintf '{says}\\n'\n")
+            (self.home / "fake" / name).chmod(0o755)
+            self.assertEqual(self.download(f"version_of {name}", None).stdout, version + "\n")
+
+    def test_three_old_copies_are_enough(self):
+        rc = self.home / ".nanorc"
+        for n in range(5):
+            (self.home / f".nanorc.bak.2026010{n}_000000").write_text(str(n))
+        rc.write_text("mine")
+        self.setup_sh()
+        kept = sorted(self.home.glob(".nanorc.bak.*"))
+        self.assertEqual((len(kept), kept[-1].read_text(), kept[0].read_text()), (3, "mine", "3"))
+
     def test_a_changed_block_stays_and_is_named(self):
         rc = self.home / ".bashrc"
         rc.write_text(old_rc("bash", self.home).replace("exec tmux attach", "exec tmux attach -d"))

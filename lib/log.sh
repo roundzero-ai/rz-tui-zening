@@ -34,6 +34,8 @@ deploy_file() {
         bak="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
         cp "$dst" "$bak"
         info "$label: the old one is kept as $bak"
+        # The three newest are enough
+        find "$(dirname "$dst")" -maxdepth 1 -name "$(basename "$dst").bak.*" | sort -r | tail -n +4 | while IFS= read -r bak; do rm -f "$bak"; done
     fi
     # By rename: a program reading the file sees the old or the new one, never half
     cp "$src" "$dst.new"
