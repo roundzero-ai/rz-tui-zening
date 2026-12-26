@@ -137,9 +137,11 @@ One rule for both local and SSH entry points: attach to whatever tmux session is
 
 One rule for the keys:
 
-- `Alt+key`: the tmux in front of you
-- `Ctrl+Alt+key`: the tmux on the far machine; without one, the same as `Alt+key`
-- `F12` (REMOTE mode): all keys go to the far one, until `F12` again
+- `Option+key`: the tmux in front of you
+- `Ctrl+Option+key`: the tmux on the remote machine; without one, the same as `Option+key`
+- `Option+0` (REMOTE mode): all keys go to the remote one, until `Option+0` again
+
+In Ghostty nothing else is needed: no prefix, no Shift, no F-key.
 
 ---
 
@@ -175,8 +177,8 @@ The tmux config is sourced from **[roundzero-ai/rz-tmux-zengarden](https://githu
 ### Key Bindings
 
 The rule is above; every key is in **[tmux-zengarden's README](https://github.com/roundzero-ai/rz-tmux-zengarden#key-bindings)**
-and, in tmux, under `Ctrl+Space ?`. That repo owns the keymap (`tmux.conf` + `ghostty-keys.conf`); this one only deploys it.
-To begin with: `Alt+a` goes to the next agent that waits for you, `Alt+s` to a machine, `Alt+1..9` to a window.
+and, drawn as a keyboard, under `Option+i`. That repo owns the keymap (`tmux.conf` + `ghostty-keys.conf`); this one only deploys it.
+To begin with: `Option+a` goes to the next agent that waits for you, `Option+s` to a machine, `Option+1..9` to a window.
 
 Ghostty keybindings are deployed as `zengarden-keys.conf` next to the Ghostty
 config (see below) — sourced from `rz-tmux-zengarden/ghostty-keys.conf`.
@@ -276,7 +278,7 @@ bash sync-fleet.sh studio        # only those whose name or target contains "stu
 bash sync-fleet.sh --check       # change nothing: which machine runs what
 ```
 
-One `[name=]ssh-target [setup.sh flags...]` per line. The same list is the menu of `prefix s`, and is copied to every machine in it.
+One `[name=]ssh-target [setup.sh flags...]` per line. The same list is the menu of `Option+s`, and is copied to every machine in it.
 It is private and stays out of this repo.
 
 Each machine gets GitHub `main`, so push first. No password is needed unless a system package is missing; sync names that machine,
