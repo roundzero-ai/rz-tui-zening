@@ -1,0 +1,9 @@
+# What setup downloads on Linux: exactly these versions, checked by these SHA-256 sums.
+# `bash build/pins.sh` moves all but tmux to the newest release that is at least a week old.
+# program              version  sha256 for x86_64                                                 sha256 for aarch64
+tmux                   3.8a     e6b98e06d33cc35eca88be11b12efb5b3d83cd8a7718020bf16aa223c7bb48d0 8eb41fb2cf64d704c9fb6718d22edc4ff99b1322eee1c0c12052593ee5cb9e6c
+oh-my-posh             33.4.2   87817a0cdc77ebb8d037784bc13544966e4a3010dd4f18ebf0ebcb306e284aa2 0b7624ee34f11d616d8d0f03a3762518d379b14e89d2d34928281975eccbd0f2
+yazi                   26.9.1   9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d dd569daecaae914185f295634109295ccd25c1b42b02eb89a74f651970024f2e
+lazygit                0.68.0   a6d8b2b1e193f5a51cd69d7f33009d38842e57740a38099deb0a2865cd7c58a4 13b33efd07da18bb72728c794aafbcd5a5f6dd21ad427a235e4edf161660ccce
+zsh-autosuggestions    0.7.1    eec7ba8f7a71414ace0ea0fab0908d005b24cf65d83b169c0ff97815d3cfc51a eec7ba8f7a71414ace0ea0fab0908d005b24cf65d83b169c0ff97815d3cfc51a
+JetBrainsMono          3.5.1    04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf 04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf

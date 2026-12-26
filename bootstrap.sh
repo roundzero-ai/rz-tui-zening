@@ -14,12 +14,19 @@
 
 set -euo pipefail
 
+# · happens   ✗ failed: the marks and colours of setup.sh, which is not here yet
+say() {
+    local colour=244 to=1
+    [[ "$1" == ✗ ]] && colour=203 to=2
+    if [[ -t "$to" ]]; then printf '  \033[38;5;%sm%s\033[0m %s\n' "$colour" "$1" "$2" >&"$to"; else echo "  $1 $2" >&"$to"; fi
+}
+
 # A new machine has no git. Asks for the password at most once.
 get_git() {
     if [[ "$(uname)" == Darwin ]]; then
         # There git is only a stub that opens a window, until Apple's tools are in; Homebrew brings them
         xcode-select -p &>/dev/null && return 0
-        echo "[bootstrap] A new Mac: Homebrew and Apple's command line tools come first (some minutes)."
+        say · "A new Mac: Homebrew and Apple's command line tools come first (some minutes)"
         root true || return 1
         while sleep 50; do sudo -n true || break; done &>/dev/null &
         local awake=$! status=0
@@ -28,7 +35,7 @@ get_git() {
         return "$status"
     fi
     command -v git &>/dev/null && return 0
-    echo "[bootstrap] Installing git"
+    say · "Installing git"
     if command -v apt-get &>/dev/null; then root apt-get update -q && root apt-get install -yq git
     elif command -v dnf &>/dev/null; then root dnf install -y git
     elif command -v pacman &>/dev/null; then root pacman -Sy --noconfirm git
@@ -46,22 +53,22 @@ main() {
     local before="$HOME/Workspace/tui-zening"          # the name until December 2026
     local repo="https://github.com/roundzero-ai/rz-tui-zening.git"
 
-    get_git || { echo "[bootstrap] git could not be installed; it needs an administrator: run this in a terminal here." >&2; exit 1; }
+    get_git || { say ✗ "git could not be installed; it needs an administrator: run this in a terminal here"; exit 1; }
 
     if [[ ! -e "$dest" && -d "$before/.git" ]]; then
-        echo "[bootstrap] Renaming $before to $dest"
+        say · "Renaming $before to $dest"
         mv "$before" "$dest"
     fi
     if [[ -d "$dest/.git" ]]; then
-        echo "[bootstrap] Updating $dest"
+        say · "Updating $dest"
         if [[ "$(git -C "$dest" symbolic-ref --short -q HEAD)" != main || -n "$(git -C "$dest" status --porcelain --untracked-files=no)" ]]; then
-            echo "[bootstrap] $dest has changes of its own or is not on main: left alone, nothing updated." >&2
+            say ✗ "$dest has changes of its own or is not on main: left alone, nothing updated"
             exit 1
         fi
         git -C "$dest" remote set-url origin "$repo"
-        git -C "$dest" pull -q --ff-only origin main || { echo "[bootstrap] $dest could not be updated." >&2; exit 1; }
+        git -C "$dest" pull -q --ff-only origin main || { say ✗ "$dest could not be updated"; exit 1; }
     else
-        echo "[bootstrap] Cloning into $dest"
+        say · "Cloning into $dest"
         mkdir -p "$(dirname "$dest")"
         git clone -q "$repo" "$dest"
     fi

@@ -2,6 +2,7 @@
 # The one line of the README on a machine that has nothing yet; only for throwaway machines (CI).
 #   docker run --rm -v "$PWD:/repo:ro" ubuntu:24.04 /repo/tests/fresh.sh     as root: makes a user and goes on as that one
 #   tests/fresh.sh here                                                                      as that user
+#   FULL=1 ...                                                                               also the font, yazi and lazygit
 #   PASSWORD=1 ...                                                                           sudo asks for one; it is typed once
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,7 +14,7 @@ if [[ "${1:-}" != here ]]; then
     useradd -m -s /bin/bash me
     if [[ -z "${PASSWORD:-}" ]]; then
         echo 'me ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/me
-        exec sudo -iu me bash "$REPO/tests/fresh.sh" here
+        exec sudo -iu me env FULL="${FULL:-}" bash "$REPO/tests/fresh.sh" here
     fi
     echo 'me:new-machine' | chpasswd
     echo 'me ALL=(ALL) ALL' > /etc/sudoers.d/me
@@ -26,11 +27,12 @@ fi
 printf '[safe]\n\tdirectory = *\n[url "file://%s"]\n\tinsteadOf = https://github.com/roundzero-ai/rz-tui-zening.git\n' "$REPO" > ~/.gitconfig
 start=$SECONDS
 flags=(--headless)
+[[ -n "${FULL:-}" ]] && flags=(--yazi)              # Ghostty too, where the system has it
 [[ "$(uname)" == Darwin ]] && flags=()          # there everything, with Ghostty and the font
 # The line of the README; nobody there to answer anything
 bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh"
 echo "== setup took $((SECONDS - start)) s; a second run changes nothing and is quick"
-bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh" > ~/second.log || { cat ~/second.log; exit 1; }
+bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh" > ~/second.log 2>&1 || { cat ~/second.log; exit 1; }
 
 shell=$(basename "${SHELL:-/bin/bash}")
 bad=0
@@ -38,9 +40,14 @@ check() { local what=$1; shift; if "$@" >/dev/null 2>&1; then echo "ok    $what"
 in_shell() { ZEN_NO_TMUX=1 "$shell" -ic "$1" 2>/dev/null; }
 check "current tmux in a new shell"  in_shell 'tmux -V | grep -E "tmux (3[.]([89]|[1-9][0-9])|[4-9])"'
 check "prompt program"               in_shell 'command -v oh-my-posh'
+if [[ -n "${FULL:-}" ]]; then
+    check "yazi and lazygit"         in_shell 'yazi --version && lazygit --version'
+    check "the font"                 bash -c 'ls ~/.local/share/fonts/JetBrainsMono | grep -q "NerdFontMono-Regular"'
+fi
 check "zen"                          in_shell 'zen list || type zen'
 check "keys and status scripts"      test -x "$HOME/.tmux/scripts/agents.sh"
-check "nothing left to do by hand"   bash -c '! grep -E "needs sudo|Installing" ~/second.log'
+check "nothing left to do by hand"   bash -c '! grep -E "needs sudo|Installing|kept as|not found" ~/second.log'
+grep -E "needs sudo|Installing|kept as|not found" ~/second.log || true
 command -v python3 >/dev/null || sudo sh -c 'apt-get install -qqy python3 || dnf install -qy python3' >/dev/null 2>&1       # only for this test
 if [[ "$(uname)" == Darwin ]]; then
     check "Ghostty"                  test -d /Applications/Ghostty.app

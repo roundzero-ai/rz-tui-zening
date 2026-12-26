@@ -31,6 +31,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/log.sh"
 # shellcheck source=lib/detect.sh
 source "$SCRIPT_DIR/lib/detect.sh"
+source "$SCRIPT_DIR/lib/download.sh"
 # shellcheck source=lib/packages.sh
 source "$SCRIPT_DIR/lib/packages.sh"
 # shellcheck source=lib/tmux.sh
@@ -71,18 +72,16 @@ OS="" ARCH="" CURRENT_SHELL="" RC_FILE=""
 SUDO="" PM_INSTALL="" PM_UPDATE="" PM_UPDATED=false
 ZENGARDEN_DIR="" GHOSTTY_CONF="" ZSH_AUTOSUGGEST_SOURCE="" OMP_CONFIG=""
 
-echo -e "${BOLD}"
+echo "${SKY}"
 echo "  ████████╗██╗   ██╗██╗    ███████╗███████╗███╗   ██╗██╗███╗   ██╗ ██████╗ "
 echo "     ██╔══╝██║   ██║██║    ╚══███╔╝██╔════╝████╗  ██║██║████╗  ██║██╔════╝ "
 echo "     ██║   ██║   ██║██║      ███╔╝ █████╗  ██╔██╗ ██║██║██╔██╗ ██║██║  ███╗"
 echo "     ██║   ██║   ██║██║     ███╔╝  ██╔══╝  ██║╚██╗██║██║██║╚██╗██║██║   ██║"
 echo "     ██║   ╚██████╔╝██║    ███████╗███████╗██║ ╚████║██║██║ ╚████║╚██████╔╝"
 echo "     ╚═╝    ╚═════╝ ╚═╝    ╚══════╝╚══════╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═══╝ ╚═════╝ "
-echo -e "${RESET}"
-echo "  Ghostty · oh-my-posh · tmux ZenGarden"
-[[ "$HEADLESS" == true ]] && echo -e "  ${YELLOW}Headless mode — Ghostty and fonts skipped${RESET}"
-[[ "$DRY_RUN"  == true ]] && echo -e "  ${MAGENTA}Dry-run mode — nothing will be changed${RESET}"
-echo ""
+echo "${RESET}"
+[[ "$HEADLESS" == true ]] && info "Headless: Ghostty and fonts are left out"
+[[ "$DRY_RUN"  == true ]] && info "Dry run: nothing is changed"
 
 # ── Run ───────────────────────────────────────────────────────
 detect_platform
@@ -104,13 +103,12 @@ write_version
 # ── Done ──────────────────────────────────────────────────────
 echo ""
 if [[ "$DRY_RUN" == true ]]; then
-    success "Dry run complete — nothing was changed."
+    success "Dry run done: nothing was changed"
     exit 0
 fi
-success "All done!"
+success "All done"
 echo ""
-[[ "$SKIP_GHOSTTY" == false ]] && echo "  • Ghostty: restart it, or Cmd+Shift+, to load the new config"
-echo "  • New shells have everything; this one after:  source $RC_FILE"
-echo "  • Keys on one page:  Option+i, or: zen keys"
-[[ -r "$HOME/.config/zening/machines" ]] || echo "  • Machines for Option+s and sync-fleet.sh: see machines.example"
+[[ "$SKIP_GHOSTTY" == false ]] && info "Ghostty: restart it, or Cmd+Shift+, to load the new config"
+info "New shells have everything; this one after: source $RC_FILE"
+[[ -r "$HOME/.config/zening/machines" ]] || info "Machines for Option+s and sync-fleet.sh: see machines.example"
 echo ""

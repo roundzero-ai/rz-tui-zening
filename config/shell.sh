@@ -31,7 +31,7 @@ if [ -z "${TMUX:-}" ]; then
             mv -f "$HOME/.local/bin/tmux.next" "$HOME/.local/bin/tmux" && hash -r
         fi
         if tmux has-session 2>/dev/null; then tmux attach; else tmux new-session -s "$(hostname -s)"; fi && exit
-        echo "tmux did not start; this is a plain shell."
+        printf '  \033[38;5;214m!\033[0m tmux did not start; this is a plain shell\n'
     fi
 fi
 
@@ -71,7 +71,7 @@ function ssh {
     TERM=xterm-256color command ssh "$@" || code=$?
     if [ "$code" -gt 128 ] && [ -t 1 ]; then
         _zen_lost
-        [ "$code" = 255 ] && [ $((SECONDS - start)) -gt 5 ] && printf '\033[2m(zen ssh NAME, or Option+s, connects again by itself)\033[0m\n'
+        [ "$code" = 255 ] && [ $((SECONDS - start)) -gt 5 ] && printf '  \033[38;5;244m·\033[0m Option+s, or zen ssh NAME, connects again by itself\n'
     fi
     return "$code"
 }
@@ -104,7 +104,7 @@ fi
 # A closed window or a dropped connection loses nothing.
 #
 # ── Bell after a long command ────────────────────────────────
-# 30 s or more: tmux marks the window (●) if you are elsewhere, like for an agent.
+# 30 s or more: tmux marks the tab (●) if you are elsewhere, like for an agent.
 _zen_short() { case "$1" in ''|*[!0-9]*) return 1 ;; *) [ "$1" -lt 50000 ] ;; esac; }   # empty and -1 mean: no limit
 _zen_long=${ZEN_BELL_AFTER:-30}
 _zen_start=

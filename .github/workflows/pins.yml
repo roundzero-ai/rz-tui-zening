@@ -1,0 +1,31 @@
+# Every week: do the makers have something newer than lib/pins.txt? Then an issue says so.
+name: pins
+
+on:
+  schedule:
+    - cron: '30 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          title="Newer versions for lib/pins.txt"
+          open=$(gh issue list --state open --search "in:title $title" --json number --jq '.[0].number // empty')
+          if bash build/pins.sh --check > news; then
+              cat news
+              [ -z "$open" ] || gh issue close "$open" --comment "All current again."
+          else
+              grep -q 'is out' news || { cat news; exit 1; }
+              { cat news; echo; echo 'To take them over: `bash build/pins.sh`, then `bash verify.sh` and a pull request. GitHub then installs them on new machines.'; } > body
+              cat body
+              if [ -n "$open" ]; then gh issue edit "$open" --body-file body; else gh issue create --title "$title" --body-file body; fi
+          fi

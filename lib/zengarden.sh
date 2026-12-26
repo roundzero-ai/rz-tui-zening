@@ -13,7 +13,7 @@ resolve_zengarden() {
         ZENGARDEN_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/rz-tmux-zengarden"
         [[ -f "$ZENGARDEN_DIR/tmux.conf" ]] || die "--local: no checkout at $ZENGARDEN_DIR
        Clone it beside this one:  git clone $ZENGARDEN_REPO $ZENGARDEN_DIR"
-        warn "--local mode: using $ZENGARDEN_DIR as it is (may differ from GitHub main)."
+        warn "Local: $ZENGARDEN_DIR as it is, perhaps not GitHub main"
         return 0
     fi
 
@@ -24,11 +24,11 @@ resolve_zengarden() {
         return 0
     fi
     if [[ ! -d "$ZENGARDEN_DIR/.git" ]]; then
-        info "Cloning tmux-zengarden..."
+        info "Cloning tmux-zengarden"
         mkdir -p "$(dirname "$ZENGARDEN_DIR")"
         git clone -q "$ZENGARDEN_REPO" "$ZENGARDEN_DIR"
     else
-        info "Updating tmux-zengarden..."
+        info "Updating tmux-zengarden"
         # A cache, never edited by hand: it simply becomes what main is
         git -C "$ZENGARDEN_DIR" remote set-url origin "$ZENGARDEN_REPO"
         git -C "$ZENGARDEN_DIR" fetch -q origin main
@@ -41,7 +41,7 @@ deploy_zengarden() {
         would "run tmux-zengarden's deploy.sh --reload (~/.tmux.conf, ~/.tmux/scripts/, the running tmux)"
         return 0
     fi
-    info "Deploying tmux ZenGarden config..."
+    info "tmux ZenGarden"
     bash "$ZENGARDEN_DIR/deploy.sh" --reload
 }
 
