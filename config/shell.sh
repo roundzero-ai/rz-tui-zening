@@ -34,7 +34,8 @@ fi
 # ── ssh: leave no mouse codes behind after a lost connection ─
 # Only on a terminal, and with ssh's own exit status: scripts and agents use
 # this function too.
-ssh() {
+# (Written as `function` so that an alias of the same name is no syntax error; the alias wins.)
+function ssh {
     local code=0
     TERM=xterm-256color command ssh "$@" || code=$?
     [ -t 1 ] && printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l'
@@ -42,11 +43,11 @@ ssh() {
 }
 
 # zen: the actions behind the tmux keys (zen keys, zen go NAME, ...)
-zen() { "$HOME/.tmux/scripts/zen.sh" "$@"; }
+function zen { "$HOME/.tmux/scripts/zen.sh" "$@"; }
 
 # y: yazi, and stay in the folder where you left it
 if command -v yazi >/dev/null 2>&1; then
-    y() {
+    function y {
         local tmp cwd
         tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
         yazi "$@" --cwd-file="$tmp"
@@ -70,6 +71,7 @@ fi
 #
 # ── Bell after a long command ────────────────────────────────
 # 30 s or more: tmux marks the window (●) if you are elsewhere, like for an agent.
+_zen_short() { case "$1" in ''|*[!0-9]*) return 1 ;; *) [ "$1" -lt 50000 ] ;; esac; }   # empty and -1 mean: no limit
 _zen_long=${ZEN_BELL_AFTER:-30}
 _zen_start=
 _zen_done() {
@@ -77,8 +79,8 @@ _zen_done() {
     _zen_start=
 }
 if [ -n "${ZSH_VERSION:-}" ]; then
-    [ "${HISTSIZE:-0}" -lt 50000 ] && HISTSIZE=50000
-    [ "${SAVEHIST:-0}" -lt 50000 ] && SAVEHIST=50000
+    _zen_short "${HISTSIZE:-}" && HISTSIZE=50000
+    _zen_short "${SAVEHIST:-}" && SAVEHIST=50000
     setopt INC_APPEND_HISTORY HIST_IGNORE_DUPS
     _zen_begin() { _zen_start=$SECONDS; }
     autoload -Uz add-zsh-hook
@@ -92,8 +94,8 @@ if [ -n "${ZSH_VERSION:-}" ]; then
     done
     unset _zen_file
 else
-    [ "${HISTSIZE:-0}" -lt 50000 ] && HISTSIZE=50000
-    [ "${HISTFILESIZE:-0}" -lt 100000 ] && HISTFILESIZE=100000
+    _zen_short "${HISTSIZE:-}" && HISTSIZE=50000
+    _zen_short "${HISTFILESIZE:-}" && HISTFILESIZE=50000
     shopt -s histappend
     if [[ "${PS0:-}" != *_zen_start* ]]; then
         # PS0 is shown when a command starts; this expands to nothing but notes the time

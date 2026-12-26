@@ -57,10 +57,13 @@ ssh() {
 BLOCKS
 }
 
+# Whether the shell itself can read this text
+readable() { printf '%s' "$1" | "$CURRENT_SHELL" -n 2>/dev/null; }
+
 patch_shell_rc() {
     deploy_file "$SCRIPT_DIR/config/shell.sh" "$HOME/.config/zening/shell.sh" "shell settings"
 
-    local before='' after block='' line removed=0
+    local before='' after block='' line removed=0 shorter
     [[ -f "$RC_FILE" ]] && before=$'\n'"$(cat "$RC_FILE")"$'\n'
     after=$before
 
@@ -71,8 +74,12 @@ patch_shell_rc() {
             continue
         fi
         if [[ "$after" == *$'\n'"$block"* ]]; then
-            after=${after/$'\n'"$block"/$'\n'}
-            removed=$((removed + 1))
+            # Not out of the middle of something of yours, like the only line of an `if`
+            shorter=${after/$'\n'"$block"/$'\n'}
+            if readable "$shorter" || ! readable "$after"; then
+                after=$shorter
+                removed=$((removed + 1))
+            fi
         fi
         block=''
     done <<< "$(legacy_blocks)"

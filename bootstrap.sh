@@ -30,11 +30,12 @@ main() {
     fi
     if [[ -d "$dest/.git" ]]; then
         echo "[bootstrap] Updating $dest"
-        git -C "$dest" remote set-url origin "$repo"
-        git -C "$dest" pull -q --ff-only origin main || {
-            echo "[bootstrap] $dest has its own changes, so nothing was updated. Commit or remove them, then run this again." >&2
+        if [[ "$(git -C "$dest" symbolic-ref --short -q HEAD)" != main || -n "$(git -C "$dest" status --porcelain --untracked-files=no)" ]]; then
+            echo "[bootstrap] $dest has changes of its own or is not on main: left alone, nothing updated." >&2
             exit 1
-        }
+        fi
+        git -C "$dest" remote set-url origin "$repo"
+        git -C "$dest" pull -q --ff-only origin main || { echo "[bootstrap] $dest could not be updated." >&2; exit 1; }
     else
         echo "[bootstrap] Cloning into $dest"
         mkdir -p "$(dirname "$dest")"

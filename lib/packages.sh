@@ -50,8 +50,8 @@ install_oh_my_posh() {
         if [[ "$OS" == "Darwin" ]]; then
             brew install jandedobbeleer/oh-my-posh/oh-my-posh
         else
+            install_pkg unzip || die "oh-my-posh needs unzip to install."
             mkdir -p "$HOME/.local/bin"
-            export PATH="$HOME/.local/bin:$PATH"
             curl -fsSL https://ohmyposh.dev/install.sh | bash -s -- -d ~/.local/bin
         fi
     else

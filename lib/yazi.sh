@@ -3,8 +3,8 @@
 # (sourced by setup.sh)
 
 setup_yazi() {
-    # Asked for once is enough: where yazi is, its config stays current
-    [[ "$INSTALL_YAZI" == true ]] || command -v yazi &>/dev/null || return 0
+    # Asked for once is enough: where our config is, it stays current
+    [[ "$INSTALL_YAZI" == true ]] || grep -qs '^# yazi.toml — tui_zening' "$HOME/.config/yazi/yazi.toml" || return 0
 
     if command -v yazi &>/dev/null; then
         info "yazi — already installed."

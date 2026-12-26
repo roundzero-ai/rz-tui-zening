@@ -55,7 +55,8 @@ one() {
     if [[ "$CHECK" == false ]]; then
         # shellcheck disable=SC2029  # the flags are meant for the far side
         remote "$target" "bash -s -- $flags" < "$HERE/bootstrap.sh" || { echo "FAILED (see above)"; return; }
-        remote "$target" 'cat > ~/.config/zening/machines.new && mv ~/.config/zening/machines.new ~/.config/zening/machines' < "$MACHINES"
+        remote "$target" 'cat > ~/.config/zening/machines.new && mv ~/.config/zening/machines.new ~/.config/zening/machines' < "$MACHINES" \
+            || { echo "FAILED to copy the list of machines"; return; }
     fi
     version=$(remote "$target" 'echo "version $(cat ~/.config/zening/version 2>/dev/null || echo none)"' | sed -n 's/^version //p')
     case "$version" in
@@ -93,5 +94,5 @@ for i in "${!NAMES[@]}"; do
 done
 echo ""
 for i in "${!NAMES[@]}"; do printf '  %-24s %s\n' "${NAMES[$i]}" "$(tail -n 1 "$LOGS/$i")"; done
-(( ${#NAMES[@]} )) || echo "  (no machine matched)"
+(( ${#NAMES[@]} )) || { echo "  No machine matched."; exit 1; }
 (( bad == 0 ))

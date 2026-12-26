@@ -81,7 +81,7 @@ echo ""
 detect_platform
 setup_package_manager          # Linux only (no-op on macOS)
 install_homebrew               # macOS only (no-op on Linux)
-install_core_packages          # git, curl, unzip, nano, tmux
+install_core_packages          # git, curl, nano, tmux
 install_oh_my_posh
 install_zsh_autosuggestions
 install_fonts
