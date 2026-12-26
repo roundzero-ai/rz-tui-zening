@@ -10,7 +10,8 @@ install_homebrew() {
             return 0
         fi
         info "Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        may_sudo || die "Homebrew needs an administrator: run setup.sh in a terminal on this Mac."
+        NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
         [[ -f /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
     else
         info "Homebrew $(brew --version | head -1) — already installed."

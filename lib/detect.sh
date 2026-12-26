@@ -43,7 +43,10 @@ setup_package_manager() {
 # Whether a system package can be installed now. sudo is asked for here, when
 # something really is missing, so a plain update needs no password and no terminal.
 may_install() {
-    [[ "$OS" == "Darwin" || "$EUID" -eq 0 ]] && return 0
+    [[ "$OS" == "Darwin" ]] || may_sudo
+}
+may_sudo() {
+    [[ "$EUID" -eq 0 ]] && return 0
     command -v sudo &>/dev/null || return 1
     if [[ -t 0 ]]; then sudo -v; else sudo -n true 2>/dev/null; fi
 }
