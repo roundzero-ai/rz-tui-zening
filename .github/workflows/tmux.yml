@@ -1,0 +1,48 @@
+# tmux for Linux machines whose own is older: built here from the official source, installed by lib/tmux.sh.
+# For a new version: change the two values, push, and put the printed checksums into lib/tmux.sh.
+name: tmux
+
+on:
+  push:
+    paths: [.github/workflows/tmux.yml, build/tmux.sh]
+
+env:
+  VERSION: 3.8a
+  SHA256: fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/w" ubuntu:22.04 /w/build/tmux.sh "$VERSION" "$SHA256" "/w/tmux-$VERSION-linux-${{ matrix.arch }}"
+      - run: sha256sum tmux-*-linux-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}
+          path: tmux-*-linux-*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: A release per version; one that exists is never replaced
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum tmux-* | tee SHA256SUMS
+          gh release view "tmux-$VERSION" >/dev/null 2>&1 && { echo "tmux-$VERSION is out already"; exit 0; }
+          gh release create "tmux-$VERSION" --target "$GITHUB_SHA" --latest=false --title "tmux $VERSION for Linux" \
+            --notes "Built from https://github.com/tmux/tmux/releases/tag/$VERSION by build/tmux.sh, with libevent, ncurses and utf8proc linked in. Needs glibc 2.35 or newer. tmux is under the ISC licence, by Nicholas Marriott and others." \
+            tmux-* SHA256SUMS

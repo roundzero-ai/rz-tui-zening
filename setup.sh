@@ -13,6 +13,7 @@
 #    --no-ghostty   Skip Ghostty installation and config
 #    --no-fonts     Skip font installation
 #    --yazi         Install yazi + lazygit integration (opt-in)
+#    --keep-tmux    Leave the tmux of this machine as it is
 #    --local        Use the checkout ../rz-tmux-zengarden instead of
 #                   the GitHub cache (test unpushed changes end-to-end)
 #    --dry-run      Report what would be installed/patched; change nothing
@@ -30,6 +31,8 @@ source "$SCRIPT_DIR/lib/log.sh"
 source "$SCRIPT_DIR/lib/detect.sh"
 # shellcheck source=lib/packages.sh
 source "$SCRIPT_DIR/lib/packages.sh"
+# shellcheck source=lib/tmux.sh
+source "$SCRIPT_DIR/lib/tmux.sh"
 # shellcheck source=lib/ghostty.sh
 source "$SCRIPT_DIR/lib/ghostty.sh"
 # shellcheck source=lib/zengarden.sh
@@ -43,6 +46,7 @@ source "$SCRIPT_DIR/lib/rc.sh"
 SKIP_GHOSTTY=false
 SKIP_FONTS=false
 INSTALL_YAZI=false
+KEEP_TMUX=false
 HEADLESS=false
 LOCAL_MODE=false
 DRY_RUN=false
@@ -52,9 +56,10 @@ for arg in "$@"; do
         --no-ghostty) SKIP_GHOSTTY=true ;;
         --no-fonts)   SKIP_FONTS=true ;;
         --yazi)       INSTALL_YAZI=true ;;
+        --keep-tmux)  KEEP_TMUX=true ;;
         --local)      LOCAL_MODE=true ;;
         --dry-run)    DRY_RUN=true ;;
-        -h|--help)    grep '^#' "$0" | sed -n '2,21p'; exit 0 ;;
+        -h|--help)    grep '^#' "$0" | sed -n '2,22p'; exit 0 ;;
         *)            die "Unknown option: $arg (see --help)" ;;
     esac
 done

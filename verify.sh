@@ -22,7 +22,7 @@ FAILURES=0
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; FAILURES=$((FAILURES + 1)); }
 
-SHELL_FILES=(setup.sh bootstrap.sh sync-fleet.sh verify.sh lib/*.sh config/shell.sh)
+SHELL_FILES=(setup.sh bootstrap.sh sync-fleet.sh verify.sh build/*.sh lib/*.sh config/shell.sh)
 
 echo "==> 1/4 shell scripts"
 for f in "${SHELL_FILES[@]}"; do
@@ -94,7 +94,7 @@ if [[ "${1:-}" == --quick ]]; then
     echo "  skip  --quick"
 elif [[ ! -f ../rz-tmux-zengarden/tmux.conf ]]; then
     fail "the tests need the checkout ../rz-tmux-zengarden"
-elif python3 -W ignore -m unittest discover -s tests; then
+elif python3 tests/run.py; then
     pass "tests"
 else
     fail "tests"
