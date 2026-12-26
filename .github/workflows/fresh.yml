@@ -1,0 +1,38 @@
+# The README's one line on machines that have nothing yet
+name: fresh machine
+
+on:
+  pull_request:
+    paths: [bootstrap.sh, setup.sh, 'lib/**', 'config/**', tests/fresh.sh, .github/workflows/fresh.yml]
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']
+        runner: [ubuntu-latest]
+        include:
+          - { image: 'ubuntu:24.04', runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: git checkout -q -B main && docker run --rm -v "$PWD:/repo:ro" ${{ matrix.image }} /repo/tests/fresh.sh
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make it a new Mac, without Homebrew and Apple's command line tools
+        run: |
+          git checkout -q -B main
+          NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/uninstall.sh)" >/dev/null 2>&1 || true
+          sudo rm -rf /opt/homebrew /Library/Developer/CommandLineTools
+          sudo mkdir /Applications/away && sudo mv /Applications/Xcode*.app /Applications/away/
+          sudo xcode-select --reset
+          xcode-select -p && exit 1 || echo "no tools, as on a new Mac"
+      - run: SHELL=/bin/zsh /bin/bash tests/fresh.sh here
+        timeout-minutes: 40
