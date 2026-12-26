@@ -51,6 +51,13 @@ may_sudo() {
     if [[ -t 0 ]]; then sudo -v; else sudo -n true 2>/dev/null; fi
 }
 
+# Whether the package manager knows it; asked without sudo, so that an update does not want a password for nothing
+pm_has() {
+    if command -v apt-cache &>/dev/null; then [[ -n "$(apt-cache madison "$1" 2>/dev/null)" ]]
+    elif command -v dnf &>/dev/null; then dnf -q list "$1" &>/dev/null
+    else pacman -Si "$1" &>/dev/null; fi
+}
+
 run_pm_update_once() {
     [[ "$PM_UPDATED" == true ]] && return 0
     info "Updating package index"

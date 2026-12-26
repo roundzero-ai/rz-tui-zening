@@ -16,11 +16,13 @@ die()     { echo "  ${CORAL}✗${RESET} $1" >&2; exit 1; }
 # Dry-run: announce a mutation that is being skipped.
 would()   { echo "  ${VIOLET}?${RESET} would $1"; }
 
+same() { [[ -f "$2" && "$(cksum < "$1")" == "$(cksum < "$2")" ]]; }          # a small Fedora has no cmp
+
 # Copy a file into place, backing up any existing non-identical target.
 # Usage: deploy_file <src> <dst> <label>
 deploy_file() {
     local src="$1" dst="$2" label="$3"
-    if cmp -s "$src" "$dst"; then
+    if same "$src" "$dst"; then
         success "$label"
         return 0
     fi

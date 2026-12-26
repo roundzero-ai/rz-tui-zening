@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   linux:
+    name: ${{ matrix.image }} ${{ matrix.runner == 'ubuntu-24.04-arm' && 'ARM' || '' }} ${{ matrix.password && 'with a password' || '' }} ${{ matrix.full && 'with everything' || '' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -38,6 +39,7 @@ jobs:
       - run: git checkout -q -B main && docker run --rm -e PASSWORD=${{ matrix.password }} -e FULL=${{ matrix.full }} -v "$PWD:/repo:ro" ${{ matrix.image }} /repo/tests/fresh.sh
 
   mac:
+    name: ${{ matrix.runner }} ${{ matrix.password && 'with a password' || '' }}
     strategy:
       fail-fast: false
       matrix:

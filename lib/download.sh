@@ -78,7 +78,8 @@ unpack() {   # name folder
     case "$1" in
         oh-my-posh) mv "$2/download" "$2/oh-my-posh" ;;
         lazygit)    tar -xzf "$2/download" -C "$2" lazygit ;;
-        yazi)       # python3 is on every Ubuntu; unzip is not
+        yazi)       # python3 is on every Ubuntu with a desktop; unzip often is not
+                    command -v unzip &>/dev/null || command -v python3 &>/dev/null || install_pkg unzip || return 1
                     if command -v unzip &>/dev/null; then unzip -q "$2/download" -d "$2"; else python3 -m zipfile -e "$2/download" "$2"; fi
                     mv "$2"/yazi-*/yazi "$2/yazi" ;;
     esac

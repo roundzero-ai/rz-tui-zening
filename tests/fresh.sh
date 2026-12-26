@@ -32,7 +32,7 @@ flags=(--headless)
 # The line of the README; nobody there to answer anything
 bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh"
 echo "== setup took $((SECONDS - start)) s; a second run changes nothing and is quick"
-bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh" > ~/second.log || { cat ~/second.log; exit 1; }
+bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh" > ~/second.log 2>&1 || { cat ~/second.log; exit 1; }
 
 shell=$(basename "${SHELL:-/bin/bash}")
 bad=0
@@ -46,7 +46,8 @@ if [[ -n "${FULL:-}" ]]; then
 fi
 check "zen"                          in_shell 'zen list || type zen'
 check "keys and status scripts"      test -x "$HOME/.tmux/scripts/agents.sh"
-check "nothing left to do by hand"   bash -c '! grep -E "needs sudo|Installing" ~/second.log'
+check "nothing left to do by hand"   bash -c '! grep -E "needs sudo|Installing|kept as|not found" ~/second.log'
+grep -E "needs sudo|Installing|kept as|not found" ~/second.log || true
 command -v python3 >/dev/null || sudo sh -c 'apt-get install -qqy python3 || dnf install -qy python3' >/dev/null 2>&1       # only for this test
 if [[ "$(uname)" == Darwin ]]; then
     check "Ghostty"                  test -d /Applications/Ghostty.app

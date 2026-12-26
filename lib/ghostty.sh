@@ -31,7 +31,9 @@ setup_ghostty() {
             success "Ghostty"
         elif [[ "$DRY_RUN" == true ]]; then
             would "install Ghostty (package manager, then snap)"
-        elif may_install && { $PM_INSTALL ghostty 2>/dev/null || $SUDO snap install ghostty --classic; }; then
+        elif pm_has ghostty && may_install && $PM_INSTALL ghostty; then
+            success "Ghostty"
+        elif command -v snap &>/dev/null && may_install && $SUDO snap install ghostty --classic; then
             success "Ghostty"
         else
             warn "Ghostty: neither the package manager nor snap has it. By hand: https://ghostty.org/docs/install/binary"
