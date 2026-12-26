@@ -42,8 +42,9 @@ main() {
         git clone -q "$repo" "$dest"
     fi
 
-    # Through `curl | bash` the keyboard is not stdin; sudo may need it
-    if [[ ! -t 0 ]] && { : < /dev/tty; } 2>/dev/null; then
+    # Through `curl | bash` the keyboard is not stdin; sudo may need it.
+    # sync-fleet.sh runs in the background and says so: nobody could answer there.
+    if [[ -z "${ZEN_UNATTENDED:-}" && ! -t 0 ]] && { : < /dev/tty; } 2>/dev/null; then
         exec bash "$dest/setup.sh" "$@" < /dev/tty
     fi
     exec bash "$dest/setup.sh" "$@"

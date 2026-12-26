@@ -47,14 +47,20 @@ fi
 LOGS="$(mktemp -d)"
 trap 'rm -rf "$LOGS"' EXIT
 
-remote() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 "$@"; }
+# On that machine; the one we are on is reached without ssh
+remote() {
+    local target="$1"
+    shift
+    if "$HOME/.tmux/scripts/zen.sh" here "$target" 2>/dev/null; then bash -c "$*"; else far "$target" "$@"; fi
+}
+far() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 "$@"; }
 
 # One machine, in the background; the last line of its log is what the summary says
 one() {
     local target="$1" flags="$2" version
     if [[ "$CHECK" == false ]]; then
         # shellcheck disable=SC2029  # the flags are meant for the far side
-        remote "$target" "bash -s -- $flags" < "$HERE/bootstrap.sh" || { echo "FAILED (see above)"; return; }
+        remote "$target" "ZEN_UNATTENDED=1 bash -s -- $flags" < "$HERE/bootstrap.sh" || { echo "FAILED (see above)"; return; }
         remote "$target" 'cat > ~/.config/zening/machines.new && mv ~/.config/zening/machines.new ~/.config/zening/machines' < "$MACHINES" \
             || { echo "FAILED to copy the list of machines"; return; }
     fi

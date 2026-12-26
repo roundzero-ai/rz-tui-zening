@@ -266,6 +266,13 @@ shift
         self.assertEqual((code, "BEHIND" in out), (1, True), out)
         self.assertEqual(self.sync("nobody")[0], 1)
 
+    def test_the_machine_we_are_on_needs_no_ssh(self):
+        self.assertEqual(self.sync()[0], 0)
+        (self.home / ".config/zening/machines").write_text(f"me@{os.uname().nodename} --headless\n")
+        self.ssh("exit 255")
+        code, out = self.sync()
+        self.assertEqual(code, 0, out)
+
     def test_the_old_folder_moves_and_own_changes_stay(self):
         old = self.home / "Workspace/tui-zening"
         self.git("clone", "-q", "https://github.com/roundzero-ai/rz-tui-zening.git", str(old))
