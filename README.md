@@ -165,11 +165,11 @@ changed stays, and setup names it) and keeps a copy of the file beside it.
 | Part | What it does |
 |---|---|
 | tmux by itself | In Ghostty and over ssh: joins the live session, else starts one named after the machine. When tmux cannot start you get a plain shell. Once without: `ZEN_NO_TMUX=1` |
-| `ssh` | After a lost connection the terminal is clean again: no stray characters from mouse, tab changes or keys, no leftover full screen. Keeps ssh's exit status and adds nothing to piped output, so scripts and agents can rely on it |
+| `ssh` | After a lost connection the terminal is clean again: no stray characters from mouse, tab changes or keys, no leftover full screen. At the keyboard it notices a dead connection (a closed lid, lost Wi-Fi) within a minute instead of hanging, unless your `~/.ssh/config` sets `ServerAliveInterval`. Keeps ssh's exit status and adds nothing to piped output, so scripts and agents can rely on it |
 | `zen` | `zen keys`, `zen go NAME`, `zen ssh TARGET` ([more](https://github.com/roundzero-ai/rz-tmux-zengarden#machines)) |
 | `y` | yazi, staying in the folder where you left it |
 | Long commands | 30 s or more (`ZEN_BELL_AFTER`): marks the window `●` if you are elsewhere |
-| History | 50,000 lines, written at once; a closed window loses nothing |
+| History | 50,000 lines, written at once; a closed window loses nothing. Where `.bashrc` allows less, bash gets a file of its own, `~/.bash_history.long`, since it cuts `~/.bash_history` before we can say so |
 | Prompt, suggestions | oh-my-posh; zsh-autosuggestions in zsh |
 | `TERM` | `xterm-256color` outside tmux; inside, tmux's own |
 

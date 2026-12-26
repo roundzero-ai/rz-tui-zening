@@ -17,6 +17,7 @@ setup_tmux() {
     local have sum new
     have="$(tmux -V 2>/dev/null | awk '{print $2}')"
     if [[ -n "$have" && ( "$KEEP_TMUX" == true || "$(printf '%s\n%s\n' "$have" "$TMUX_VERSION" | sort -V | tail -1)" == "$have" ) ]]; then
+        [[ "$DRY_RUN" == true ]] || rm -f "$HOME/.local/bin/tmux.next"
         info "tmux $have — already installed."
         return 0
     fi

@@ -141,6 +141,10 @@ class Setup(Home):
         login()
         self.assertEqual((version(bin_ / "tmux"), (bin_ / "tmux.next").exists()), ("tmux 3.8a", False))
         self.assertIn("already installed", self.setup_sh(tmux=True, PATH=path))
+        # Yours is to stay: then none waits any longer either
+        (bin_ / "tmux.next").write_text("x")
+        self.setup_sh(PATH=path)
+        self.assertFalse((bin_ / "tmux.next").exists())
         # As over "ssh host command", where ~/.local/bin is not in the PATH
         self.assertIn("already installed", self.setup_sh(tmux=True, PATH=f"{old}:{os.environ['PATH']}"))
         # Nothing runs: in place at once
@@ -220,6 +224,17 @@ class Shell(Home):
                     out = self.talk(shell, f"{command}; true", wait=1.5)
                     self.assertGreater(out.rfind(b"\x1b[?1004l"), out.rfind(b"\x1b[?1004h"))
 
+    def test_ssh_at_the_keyboard_notices_a_dead_connection(self):
+        """Keepalive at the keyboard only, and never over a value of the user's own."""
+        self.program("ssh", 'if [ "$1" = -G ]; then echo "serveraliveinterval $(cat ~/interval)"; else echo "args: $*."; fi')
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                (self.home / "interval").write_text("0")
+                self.assertIn(b"args: -o ServerAliveInterval=15 -p 22 host.", self.talk(shell, "ssh -p 22 host"))
+                self.assertIn(b"args: -p 22 host.", self.talk(shell, "ssh -p 22 host | cat"))
+                (self.home / "interval").write_text("30")
+                self.assertIn(b"args: -p 22 host.", self.talk(shell, "ssh -p 22 host"))
+
     def test_ssh_that_ends_well_touches_nothing(self):
         self.program("ssh", "echo hello; exit ${1:-0}")
         for shell in SHELLS:
@@ -240,6 +255,44 @@ class Shell(Home):
                 (self.home / ".history").unlink(missing_ok=True)
                 self.talk(shell, "echo kept-line", "true")          # then killed
                 self.assertIn("echo kept-line", (self.home / ".history").read_text())
+
+    @unittest.skipIf(MAC, "needs a bash newer than the Mac's")
+    def test_the_usual_bashrc_cuts_no_long_history(self):
+        rc = self.home / ".bashrc"
+        rc.write_text("HISTFILE=~/.bash_history\nHISTSIZE=1000\nHISTFILESIZE=2000\n. ~/.config/zening/shell.sh\n")
+        old, long = self.home / ".bash_history", self.home / ".bash_history.long"
+        old.write_text("".join(f"echo old-{i}\n" for i in range(1500)))
+        self.talk("bash", "echo first")
+        self.assertIn("echo old-0\n", long.read_text())
+        self.assertEqual(long.stat().st_mode & 0o77, 0)
+        with long.open("a") as f:
+            f.writelines(f"echo more-{i}\n" for i in range(9000))
+        self.talk("bash", "echo second")
+        got = long.read_text()
+        for line in ("echo old-0\n", "echo first\n", "echo more-0\n", "echo more-8999\n", "echo second\n"):
+            self.assertIn(line, got)
+
+    def test_a_failed_ssh_does_not_move_the_prompt(self):
+        """Leaving a full screen that is not there puts the cursor where the last one began."""
+        self.program("ssh", "exit 255")
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                env = self.env(shell, ZEN_NO_TMUX="1", TMUX_TMPDIR=str(self.home), TERM="xterm-256color")
+                tmux = lambda *a: subprocess.run(["tmux", "-L", "jump", *a], env=env, cwd=self.home, capture_output=True, text=True).stdout.rstrip("\n")
+                self.addCleanup(tmux, "kill-server")
+                tmux("-f", "/dev/null", "new-session", "-d", "-x", "100", "-y", "40", f"exec {shell} -i")
+                for _ in range(20):
+                    tmux("send-keys", "echo rea''dy", "Enter")
+                    time.sleep(0.7)
+                    if "\nready" in tmux("capture-pane", "-p"):
+                        break
+                tmux("send-keys", "clear; printf '\\033[?1049h\\033[?1049l'; seq 101 115; ssh; echo co''de-$?", "Enter")
+                end = time.time() + 10
+                while "code-255" not in tmux("capture-pane", "-p") and time.time() < end:
+                    time.sleep(0.2)
+                text = tmux("capture-pane", "-p")
+                self.assertRegex(text, r"(?s)101\n102\n.*115\n+(.*\n)?code-255")
+                tmux("kill-server")
 
     def test_unlimited_history_stays_unlimited(self):
         if "bash" not in SHELLS:

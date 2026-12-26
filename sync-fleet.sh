@@ -11,7 +11,7 @@
 #    bash sync-fleet.sh --check       # change nothing: who runs what
 #
 #  The list is ~/.config/zening/machines (see machines.example), private and
-#  never in this repo. It is copied to each machine, so `prefix s` works there.
+#  never in this repo. It is copied to each machine, so Option+s works there.
 #
 #  Needs ssh keys on the machines. A machine that lacks a system package says so;
 #  run setup.sh once in a terminal there, for the sudo password.
