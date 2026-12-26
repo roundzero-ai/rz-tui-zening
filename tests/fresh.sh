@@ -32,6 +32,7 @@ check "prompt program"               in_shell 'command -v oh-my-posh'
 check "zen"                          in_shell 'zen list || type zen'
 check "keys and status scripts"      test -x "$HOME/.tmux/scripts/agents.sh"
 check "nothing left to do by hand"   bash -c '! grep -E "needs sudo|Installing" ~/second.log'
+command -v python3 >/dev/null || sudo sh -c 'apt-get install -qqy python3 || dnf install -qy python3' >/dev/null 2>&1       # only for this test
 # A login over ssh lands in tmux, with our keys and without an error
 export TERM=xterm-256color
 SSH_TTY=/dev/x python3 -c 'import os,pty,sys

@@ -11,13 +11,16 @@ Installs and configures:
 
 ## Quick Start
 
-One-liner on a fresh machine (clones to `~/Workspace/rz-tui-zening`, then runs setup):
+One line for everything, also on a machine that has nothing yet: it installs what is missing (on a new Mac also Homebrew and Apple's command line tools), fetches this repo to `~/Workspace/rz-tui-zening` and [tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden), and sets both up. It asks for your password at most once; the same line updates later.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash
 # headless server:
 curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash -s -- --headless
 ```
+
+No `curl` yet (Ubuntu desktop)? `sudo apt-get install -y curl` first. Every change is tested on [new machines](.github/workflows/fresh.yml):
+Ubuntu 22.04 and 24.04, Debian 12, Fedora and a Mac.
 
 Or manually:
 

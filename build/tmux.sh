@@ -25,3 +25,9 @@ ldd tmux
 if ldd tmux | grep -E 'event|curses|tinfo|utf8proc'; then echo "something is not linked in" >&2; exit 1; fi
 [[ "$(./tmux -V)" == "tmux $version" ]]
 install -m 755 tmux "$out"
+
+# What is linked in asks for its licence text to go along
+for part in COPYING /usr/share/doc/lib{event,ncurses,utf8proc}-dev/copyright; do
+    printf '\n======== %s ========\n\n' "$part"
+    cat "$part"
+done > "$(dirname "$out")/LICENSES-tmux.txt"

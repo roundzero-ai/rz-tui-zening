@@ -25,7 +25,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.arch }}
-          path: tmux-*-linux-*
+          path: |
+            tmux-*-linux-*
+            LICENSES-tmux.txt
 
   release:
     needs: build
@@ -45,4 +47,4 @@ jobs:
           gh release view "tmux-$VERSION" >/dev/null 2>&1 && { echo "tmux-$VERSION is out already"; exit 0; }
           gh release create "tmux-$VERSION" --target "$GITHUB_SHA" --latest=false --title "tmux $VERSION for Linux" \
             --notes "Built from https://github.com/tmux/tmux/releases/tag/$VERSION by build/tmux.sh, with libevent, ncurses and utf8proc linked in. Needs glibc 2.35 or newer. tmux is under the ISC licence, by Nicholas Marriott and others." \
-            tmux-* SHA256SUMS
+            tmux-* SHA256SUMS LICENSES-tmux.txt
