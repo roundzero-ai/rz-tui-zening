@@ -2,6 +2,7 @@
 # The one line of the README on a machine that has nothing yet; only for throwaway machines (CI).
 #   docker run --rm -v "$PWD:/repo:ro" ubuntu:24.04 /repo/tests/fresh.sh     as root: makes a user and goes on as that one
 #   tests/fresh.sh here                                                                      as that user
+#   PASSWORD=1 ...                                                                           sudo asks for one; it is typed once
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -10,8 +11,14 @@ if [[ "${1:-}" != here ]]; then
     if command -v apt-get >/dev/null; then apt-get update -qq; apt-get install -qqy curl ca-certificates sudo >/dev/null
     elif command -v dnf >/dev/null; then dnf install -qy curl sudo; fi
     useradd -m -s /bin/bash me
-    echo 'me ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/me
-    exec sudo -iu me bash "$REPO/tests/fresh.sh" here
+    if [[ -z "${PASSWORD:-}" ]]; then
+        echo 'me ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/me
+        exec sudo -iu me bash "$REPO/tests/fresh.sh" here
+    fi
+    echo 'me:new-machine' | chpasswd
+    echo 'me ALL=(ALL) ALL' > /etc/sudoers.d/me
+    if command -v apt-get >/dev/null; then apt-get install -qqy expect >/dev/null; else dnf install -qy expect; fi
+    exec expect "$REPO/tests/password.exp" "$REPO"
 fi
 
 [[ "$(uname)" == Darwin || -z "$(command -v git)" ]] || { echo "git is there already: not a fresh machine"; exit 1; }

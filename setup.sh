@@ -22,6 +22,7 @@
 # ============================================================
 
 set -euo pipefail
+export HOMEBREW_NO_ASK=1          # in a terminal it would ask before every program
 PATH="$HOME/.local/bin:$PATH"          # a newer tmux than the system's; "ssh host command" does not look there
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

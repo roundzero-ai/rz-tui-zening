@@ -64,7 +64,7 @@ class Home(unittest.TestCase):
                         out += os.read(fd, 65536)
                     except OSError:
                         return
-        for _ in range(20):                  # until it answers: prompts differ, and a busy machine is slow
+        for _ in range(60):                  # until it answers: prompts differ, and a busy machine is slow
             os.write(fd, b"echo rea''dy\r")
             read(0.7)
             if b"ready" in out:
@@ -202,7 +202,7 @@ class Shell(Home):
                     self.addCleanup(tmux, "kill-server")
                     tmux("-f", "/dev/null", "new-session", "-d", "-x", "100", "-y", "30", f"exec {shell} -i")
                     tmux("set", "-g", "focus-events", "on")
-                    for _ in range(20):         # until it answers, as in talk()
+                    for _ in range(60):         # until it answers, as in talk()
                         tmux("send-keys", "echo rea''dy", "Enter")
                         time.sleep(0.7)
                         if "\nready" in tmux("capture-pane", "-p"):

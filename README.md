@@ -1,47 +1,58 @@
-# tui_zening
+# tui-zening
 
-One-command terminal environment setup for a consistent coding experience across **Macs**, **NVIDIA DGX Spark**, **Jetson**, **Raspberry Pi** and **Ubuntu** machines (amd64/arm64).
+**One line, and a Mac or Linux machine has a terminal you like to work in.** The same one everywhere, new machine or old.
 
-Installs and configures:
-- **Ghostty** — terminal (transparency, blur, font)
-- **oh-my-posh** — shell prompt (path · python · exit status)
-- **tmux ZenGarden** — modern tmux with colored tabs, mouse-clickable outer/inner tabs, system stats, vim navigation, marks for coding agents that wait for you
+[![verify](https://github.com/roundzero-ai/rz-tui-zening/actions/workflows/verify.yml/badge.svg)](https://github.com/roundzero-ai/rz-tui-zening/actions/workflows/verify.yml)
+[![fresh machine](https://github.com/roundzero-ai/rz-tui-zening/actions/workflows/fresh.yml/badge.svg)](https://github.com/roundzero-ai/rz-tui-zening/actions/workflows/fresh.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
----
+![tmux with five tabs: one agent works, one waits for you; beside it a shell and a server](https://raw.githubusercontent.com/roundzero-ai/rz-tmux-zengarden/main/docs/img/hero.png)
 
-## Quick Start
-
-One line for everything, also on a machine that has nothing yet: it installs what is missing (on a new Mac also Homebrew and Apple's command line tools), fetches this repo to `~/Workspace/rz-tui-zening` and [tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden), and sets both up. It asks for your password at most once; the same line updates later.
+## Start
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash
-# headless server:
+```
+
+For a machine you only reach over ssh (no Ghostty, no font):
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash -s -- --headless
 ```
 
-No `curl` yet (Ubuntu desktop)? `sudo apt-get install -y curl` first. Every change is tested on [new machines](.github/workflows/fresh.yml):
-Ubuntu 22.04 and 24.04, Debian 12, Fedora (seconds), and macOS 15 and 26 without Homebrew and Apple's tools (about five minutes).
+It installs what is missing (on a new Mac also Homebrew and Apple's command line tools), asks for your password at most once, and the
+same line updates later. Then open a new terminal and press `Option+i` for the keys.
 
-Or manually:
+- **You get** [Ghostty](https://ghostty.org), [tmux ZenGarden](https://github.com/roundzero-ai/rz-tmux-zengarden) on a current tmux, the [oh-my-posh](https://ohmyposh.dev) prompt, JetBrainsMono, a long shell history, and an ssh that cleans up after itself
+- **Yours stays yours**: one line is added to your shell's RC file; what is replaced is kept beside it as a copy
+- **Tested on machines that have nothing yet**, at every change of the setup and every week: Ubuntu 22.04 and 24.04, Debian 12, Fedora (seconds), macOS 15 and 26 (about five minutes)
+- **All your machines at once**: [`sync-fleet.sh`](#fleet-sync)
+
+Look first? Read [`bootstrap.sh`](bootstrap.sh), it is short; or clone and see what would happen:
 
 ```bash
-git clone https://github.com/roundzero-ai/rz-tui-zening.git
-cd rz-tui-zening
-bash setup.sh
+git clone https://github.com/roundzero-ai/rz-tui-zening.git ~/Workspace/rz-tui-zening
+bash ~/Workspace/rz-tui-zening/setup.sh --dry-run
 ```
 
-Reload your shell after:
-```bash
-source ~/.zshrc    # macOS (zsh)
-source ~/.bashrc   # Linux (bash)
-```
+No `curl` yet (Ubuntu desktop)? `sudo apt-get install -y curl`.
+
+## How the two projects fit together
+
+| | tui-zening (here) | [tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden) |
+|---|---|---|
+| Is | how a machine gets there | how tmux looks and behaves |
+| Owns | installing, updating, the shell, the prompt, Ghostty's look, all your machines at once | every key, the tabs and status bar, the marks for agents, `zen` |
+| Needs the other | yes, by a [short list of files and commands](https://github.com/roundzero-ai/rz-tmux-zengarden/blob/main/AGENTS.md#the-boundary) | no |
+
+The tests of both keep it that way.
 
 ---
 
 ## Options
 
 ```
-bash setup.sh [--headless] [--no-ghostty] [--no-fonts] [--yazi] [--local] [--dry-run]
+bash setup.sh [--headless] [--no-ghostty] [--no-fonts] [--yazi] [--keep-tmux] [--local] [--dry-run]
 ```
 
 | Flag | Effect |
@@ -54,63 +65,7 @@ bash setup.sh [--headless] [--no-ghostty] [--no-fonts] [--yazi] [--local] [--dry
 | `--local` | Use a sibling `../rz-tmux-zengarden` checkout instead of the GitHub cache — for testing unpushed tmux-zengarden changes end-to-end |
 | `--dry-run` | Report every install/deploy/RC-patch that would happen without changing anything |
 
----
-
-## Per-machine Usage
-
-### MacBook Pro (local, zsh)
-
-```bash
-bash setup.sh
-```
-
-- Installs Ghostty via Homebrew cask
-- Deploys Ghostty config with inner-tmux keybindings (transparency, blur, JetBrainsMono)
-- Installs zsh-autosuggestions
-- Patches `~/.zshrc`
-- Sets up tmux auto-attach: opens Ghostty → attaches to live tmux session if any, else outer tmux session named after the short hostname
-
-### Mac Studio Ultra (local or remote via SSH, zsh)
-
-Full setup (when connected to display):
-```bash
-bash setup.sh
-```
-
-SSH-only headless setup:
-```bash
-bash setup.sh --headless
-```
-
-Or deploy from your MacBook (see also [Fleet Sync](#fleet-sync)):
-```bash
-ssh mac-studio "curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash -s -- --headless"
-```
-
-### DGX Spark GB10 (Ubuntu, bash)
-
-**Headless SSH-only** (recommended for server-only use):
-```bash
-bash setup.sh --headless
-```
-
-**Full setup** (with Ghostty when using DGX Spark with a display):
-```bash
-bash setup.sh
-```
-
-On Linux, the script first tries to install Ghostty via the system package manager (`apt install ghostty`). If that fails (package not available), it falls back to **snap** (`snap install ghostty --classic`). If neither works, the script warns you and skips Ghostty — install it manually from [ghostty.org](https://ghostty.org/docs/install/binary).
-
-### amd64 / arm64 Ubuntu (remote via SSH, bash)
-
-```bash
-bash setup.sh --headless
-```
-
-With yazi:
-```bash
-bash setup.sh --yazi
-```
+The one-liner takes the same options, after `bash -s --`. On Linux, Ghostty comes from the package manager, else from snap; where neither has it, setup says so and goes on.
 
 ---
 
@@ -133,23 +88,11 @@ the new one waits and takes over at the first login after that has ended. On a M
 
 ---
 
-## Workflow: Nested tmux via SSH
+## How You Work With It
 
-The intended workflow:
-
-1. **Local device** (MacBook Pro / Mac Studio): Ghostty opens → outer tmux session named `hostname`
-2. **Each tmux window** SSHs to a remote device
-3. **Remote device** runs inner tmux session named `hostname` (same rule — attach to any live session, else create one)
-
-One rule for both local and SSH entry points: attach to whatever tmux session is live on the machine, else create one named after the short hostname.
-
-One rule for the keys:
-
-- `Option+key`: the tmux in front of you
-- `Ctrl+Option+key`: the tmux on the remote machine; without one, the same as `Option+key`
-- `Option+0` (REMOTE mode): all keys go to the remote one, until `Option+0` again
-
-In Ghostty nothing else is needed: no prefix, no Shift, no F-key.
+1. Ghostty opens, and you are in tmux: in the session that is there already, else in a new one named after the machine.
+2. In a tab, `ssh` to another machine (or `Option+s`): there you land in its tmux by the same rule, with everything as you left it.
+3. `Option+key` acts here, `Ctrl+Option+key` over there. `Option+0` sends all keys over there, until `Option+0` again.
 
 ---
 
@@ -258,7 +201,7 @@ What helps further (configure on your local Mac, not the remote):
    First SSH to a host pays the handshake cost; subsequent connections (including the ones tmux opens for new windows) reuse the existing channel.
 2. **TCP keepalive** — `ServerAliveInterval 30` above also prevents idle-disconnects that look like sudden lag spikes.
 3. **Compression** — only useful on slow links; on a LAN it adds CPU cost without benefit. Add `Compression yes` per-host if needed.
-4. **Avoid double-nested status bars** — if you SSH from a remote tmux back into another tmux, every keystroke crosses two status-redraw paths. Use `Ctrl+Alt+key` or F12 REMOTE mode instead of opening yet another wrapping tmux.
+4. **Avoid double-nested status bars** — if you SSH from a remote tmux back into another tmux, every keystroke crosses two status-redraw paths. Use `Ctrl+Option+key` or `Option+0` REMOTE mode instead of opening yet another wrapping tmux.
 
 ---
 
@@ -300,7 +243,7 @@ and `setup.sh` in a terminal there installs it. A checkout with changes of its o
   throwaway `$HOME`, real bash and zsh). CI runs the same script. Needs `../rz-tmux-zengarden` beside this checkout.
 - `bash setup.sh --local --dry-run` — test unpushed `../rz-tmux-zengarden`
   changes end-to-end without touching your system.
-- Agent workflow and cross-repo rules: see [CLAUDE.md](CLAUDE.md) (`AGENTS.md` links to it).
+- Agent workflow and cross-repo rules: see [AGENTS.md](AGENTS.md); in short: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -370,12 +313,23 @@ rz-tui-zening/
 │       ├── yazi.toml    # manager, preview, tasks settings
 │       ├── keymap.toml  # custom keybindings (prepend_keymap)
 │       └── theme.toml   # theme/flavor stub
-├── CLAUDE.md         # agent instructions (AGENTS.md symlinks here)
+├── build/            # how our tmux for Linux is built
+├── AGENTS.md         # rules for coding agents, and the boundary (CLAUDE.md links here)
+├── CONTRIBUTING.md
 └── README.md
 ```
 
 tmux config, status scripts, and the full keymap (including Ghostty keybindings):
 → **[roundzero-ai/rz-tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden)**
+
+---
+
+## Security
+
+- On Linux, tmux comes as our own build, checked by its SHA-256. The other programs come from Homebrew, the system's packages or, over
+  HTTPS, as the latest release of their makers, **without a fixed checksum**: oh-my-posh, the font, zsh-autosuggestions, yazi and lazygit.
+- Setup uses `sudo` only for system packages. It sends nothing anywhere.
+- Found a weakness? Please report it [privately](https://github.com/roundzero-ai/rz-tui-zening/security/advisories/new).
 
 ---
 
