@@ -11,7 +11,7 @@ if [[ "${1:-}" != here ]]; then
     elif command -v dnf >/dev/null; then dnf install -qy curl sudo; fi
     useradd -m -s /bin/bash me
     echo 'me ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/me
-    exec su - me -c "bash $REPO/tests/fresh.sh here"
+    exec sudo -iu me bash "$REPO/tests/fresh.sh" here
 fi
 
 [[ "$(uname)" == Darwin || -z "$(command -v git)" ]] || { echo "git is there already: not a fresh machine"; exit 1; }
@@ -47,5 +47,5 @@ check "an ssh login is in tmux"      bash -c 'tmux list-clients | grep -q .'
 check "its keys are ours"            bash -c 'tmux list-keys -T root | grep -q zen.sh'
 check "no message of an error"       bash -c '! tmux show-messages | grep -iE "error|unknown|invalid"'
 tmux kill-server 2>/dev/null || true
-wait $login || true
+kill $login 2>/dev/null || true                     # without tmux it goes on as a plain shell
 exit $bad
