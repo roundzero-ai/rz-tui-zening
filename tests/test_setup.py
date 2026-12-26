@@ -196,8 +196,12 @@ class Shell(Home):
                     self.addCleanup(tmux, "kill-server")
                     tmux("-f", "/dev/null", "new-session", "-d", "-x", "100", "-y", "30", f"exec {shell} -i")
                     tmux("set", "-g", "focus-events", "on")
-                    time.sleep(2)
-                    tmux("send-keys", f"{command}; echo code-$?", "Enter")
+                    for _ in range(20):         # until it answers, as in talk()
+                        tmux("send-keys", "echo rea''dy", "Enter")
+                        time.sleep(0.7)
+                        if "\nready" in tmux("capture-pane", "-p"):
+                            break
+                    tmux("send-keys", f"clear; {command}; echo code-$?", "Enter")
                     end = time.time() + 15
                     while f"code-{code}" not in tmux("capture-pane", "-p") and time.time() < end:
                         time.sleep(0.2)
