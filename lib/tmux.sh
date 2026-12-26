@@ -29,8 +29,8 @@ setup_tmux() {
         return 0
     fi
     if [[ "$ARCH" == x86_64 || "$ARCH" == aarch64 ]]; then
-        if [[ "$DRY_RUN" == true ]]; then would "install tmux $TMUX_VERSION → ~/.local/bin ${have:+(now $have)}"; return 0; fi
-        info "Installing tmux $TMUX_VERSION ${have:+(now $have)}"
+        if [[ "$DRY_RUN" == true ]]; then would "install tmux $TMUX_VERSION → ~/.local/bin${have:+ (now $have)}"; return 0; fi
+        info "Installing tmux $TMUX_VERSION${have:+ (now $have)}"
         mkdir -p "$HOME/.local/bin"
         new="$(mktemp "$HOME/.local/bin/.tmux.XXXXXX")"
         if fetch tmux "$new" && chmod 755 "$new" && [[ "$("$new" -V)" == "tmux $TMUX_VERSION" ]]; then
