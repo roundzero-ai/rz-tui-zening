@@ -1,0 +1,297 @@
+"""End to end in a throwaway $HOME: python3 -m unittest discover -s tests
+
+setup.sh --local really runs here, with ../rz-tmux-zengarden. TMUX_TMPDIR points into the throwaway folder, so the
+running tmux of the user is out of reach."""
+
+import os
+import pty
+import re
+import select
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+OWN = "# my own line, first\nexport MINE=1\n"
+OWN_LAST = "\nalias mine='echo mine'\n"
+MAC = os.uname().sysname == "Darwin"
+SHELLS = ["zsh"] if MAC else [s for s in ("bash", "zsh") if shutil.which(s)]     # the Mac's own bash is from 2007
+
+
+def old_rc(shell, home):
+    """An RC file as the version before left it, with the user's own lines around the blocks."""
+    env = {**os.environ, "HOME": str(home), "CURRENT_SHELL": shell, "ZSH_AUTOSUGGEST_SOURCE": ""}
+    text = subprocess.run(["bash", "-c", f". {REPO}/lib/rc.sh; legacy_blocks"], env=env, capture_output=True, text=True, check=True).stdout
+    blocks = [b.strip("\n") for b in re.split(r"^%%$", text, flags=re.M) if b.strip() and "# none" not in b]
+    assert len(blocks) == 7
+    return OWN + "".join(f"\n{b}\n" for b in blocks) + OWN_LAST
+
+
+class Home(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix="tz-", dir="/tmp"))
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.addCleanup(lambda: subprocess.run(["tmux", "kill-server"], env=self.env(), capture_output=True))
+
+    def env(self, shell="bash", **more):
+        keep = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "USER", "LOGNAME")}
+        path = keep["PATH"] + f":{Path.home()}/.local/bin"
+        return {**keep, "PATH": path, "HOME": str(self.home), "SHELL": shutil.which(shell) or "/bin/bash", "TMUX_TMPDIR": str(self.home),
+                "TERM": "xterm-256color", "HISTFILE": str(self.home / ".history"), **more}
+
+    def setup_sh(self, *args, shell="bash"):
+        done = subprocess.run(["bash", str(REPO / "setup.sh"), "--headless", "--local", *args], env=self.env(shell), stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=600)
+        self.assertEqual(done.returncode, 0, done.stdout[-3000:] + done.stderr[-3000:])
+        return done.stdout
+
+    def talk(self, shell, *lines, wait=1.0, **env):
+        """What an interactive shell on a terminal prints for these lines."""
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvpe(shell, [shell, "-i"], self.env(shell, **env))
+        out = b""
+
+        def read(seconds):
+            nonlocal out
+            end = time.time() + seconds
+            while (left := end - time.time()) > 0:
+                if select.select([fd], [], [], left)[0]:
+                    try:
+                        out += os.read(fd, 65536)
+                    except OSError:
+                        return
+        for _ in range(20):                  # until it answers: prompts differ, and a busy machine is slow
+            os.write(fd, b"echo rea''dy\r")
+            read(0.7)
+            if b"ready" in out:
+                break
+        read(1)
+        for line in lines:
+            os.write(fd, line.encode() + b"\r")
+            read(wait)
+        os.close(fd)
+        try:
+            os.kill(pid, 9)
+        except ProcessLookupError:
+            pass
+        os.waitpid(pid, 0)
+        return out
+
+
+class Setup(Home):
+    def test_an_old_rc_file_becomes_one_line_and_keeps_what_is_yours(self):
+        for shell in filter(shutil.which, ("bash", "zsh")):
+            with self.subTest(shell=shell):
+                rc = self.home / f".{shell}rc"
+                rc.write_text(old_rc(shell, self.home))
+                rc.chmod(0o600)
+                self.assertIn("take out 7 old block(s)", self.setup_sh("--dry-run", shell=shell))
+                self.assertEqual(rc.read_text(), old_rc(shell, self.home), "a dry run changes nothing")
+                self.setup_sh(shell=shell)
+                left = [line for line in rc.read_text().splitlines() if line]
+                self.assertEqual(left[:3], [*OWN.splitlines(), OWN_LAST.strip()])
+                self.assertEqual(len(left), 4)
+                self.assertTrue(left[3].endswith("# tui_zening"))
+                self.assertEqual(rc.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(len(list(self.home.glob(f".{shell}rc.bak.*"))), 1)
+
+    def test_a_second_run_changes_nothing(self):
+        self.setup_sh()
+        files = lambda: {p: (p.read_bytes(), p.stat().st_mode) for p in self.home.rglob("*") if p.is_file() and ".cache" not in p.parts and "Library" not in p.parts}
+        first = files()
+        self.setup_sh()
+        self.assertEqual(files(), first)
+
+    def test_a_line_that_your_own_if_needs_stays(self):
+        rc = self.home / ".bashrc"
+        rc.write_text("if [ -n \"$DISPLAY\" ]; then\nexport TERM=xterm-256color\nfi\n")
+        self.setup_sh()
+        self.assertIn("then\nexport TERM=xterm-256color\nfi", rc.read_text())
+        self.assertEqual(subprocess.run(["bash", "-n", str(rc)]).returncode, 0)
+
+    def test_a_yazi_config_of_your_own_stays(self):
+        mine = self.home / ".config/yazi/yazi.toml"
+        mine.parent.mkdir(parents=True)
+        mine.write_text("# mine\n")
+        self.setup_sh()
+        self.assertEqual(mine.read_text(), "# mine\n")
+
+    def test_a_changed_block_stays_and_is_named(self):
+        rc = self.home / ".bashrc"
+        rc.write_text(old_rc("bash", self.home).replace("exec tmux attach", "exec tmux attach -d"))
+        self.assertIn("still has a changed copy of the old block 'tui_zening: auto-attach tmux'", self.setup_sh())
+        self.assertIn("exec tmux attach -d", rc.read_text())
+
+
+class Shell(Home):
+    def setUp(self):
+        super().setUp()
+        for part in (".config/zening", ".local/bin", ".tmux/scripts"):
+            (self.home / part).mkdir(parents=True)
+        shutil.copy(REPO / "config/shell.sh", self.home / ".config/zening/shell.sh")
+        for shell in SHELLS:
+            (self.home / f".{shell}rc").write_text("HISTFILE=~/.history\n. ~/.config/zening/shell.sh\n")
+
+    def program(self, name, script):
+        path = self.home / ".local/bin" / name
+        path.write_text("#!/bin/sh\n" + script)
+        path.chmod(0o755)
+
+    def test_ssh_tells_the_truth(self):
+        self.program("ssh", "echo answer; exit 7")
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                out = self.talk(shell, "ssh x > out; echo code=$?", "ssh x | cat > piped", "ssh x", PATH=f"{self.home}/.local/bin:{os.environ['PATH']}")
+                self.assertIn(b"code=7", out)
+                self.assertEqual((self.home / "out").read_text() if (self.home / "out").exists() else "", "answer\n")
+                self.assertEqual((self.home / "piped").read_text(), "answer\n")
+                self.assertIn(b"\x1b[?1000l", out, "on a terminal the mouse is still reset")
+
+    def talk(self, shell, *lines, **more):
+        os.chdir(self.home)
+        self.addCleanup(os.chdir, REPO)
+        return super().talk(shell, *lines, **more)
+
+    def test_a_long_command_rings_and_a_short_one_does_not(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                ring = lambda out: len(re.findall(rb"\x07", re.sub(rb"\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", out)))
+                self.assertEqual(ring(self.talk(shell, "sleep 0.1", "", ZEN_BELL_AFTER="2")), 0)
+                self.assertEqual(ring(self.talk(shell, "sleep 3", "", "", wait=3.5, ZEN_BELL_AFTER="2")), 1)
+
+    def test_history_is_written_at_once(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                (self.home / ".history").unlink(missing_ok=True)
+                self.talk(shell, "echo kept-line", "true")          # then killed
+                self.assertIn("echo kept-line", (self.home / ".history").read_text())
+
+    def test_unlimited_history_stays_unlimited(self):
+        if "bash" not in SHELLS:
+            self.skipTest("needs a modern bash")
+        (self.home / ".history").write_text("x\n" * 120000)
+        rc = self.home / ".bashrc"
+        for value in ("-1", ""):
+            rc.write_text(f"HISTFILE=~/.history\nHISTSIZE={value}\nHISTFILESIZE={value}\n. ~/.config/zening/shell.sh\n")
+            self.talk("bash", "true")
+            self.assertGreaterEqual(len((self.home / ".history").read_text().splitlines()), 120000)
+
+    def test_an_alias_of_your_own_breaks_nothing(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                (self.home / f".{shell}rc").write_text("HISTFILE=~/.history\nalias ssh='echo my-own' zen='echo z'\n. ~/.config/zening/shell.sh\n")
+                out = self.talk(shell, "ssh host", "type _zen_done")
+                self.assertIn(b"my-own host", out)
+                self.assertRegex(out, rb"_zen_done is a (shell )?function")
+
+    def test_ssh_login_lands_in_tmux_and_a_broken_tmux_does_not_lock_out(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.talk(shell, SSH_TTY="/dev/pts/x")
+                names = subprocess.run(["tmux", "ls", "-F", "#{session_name}"], env=self.env(), capture_output=True, text=True).stdout
+                self.assertTrue(names.strip())
+                self.talk(shell, SSH_TTY="/dev/pts/x")
+                again = subprocess.run(["tmux", "ls", "-F", "#{session_name}"], env=self.env(), capture_output=True, text=True).stdout
+                self.assertEqual(again, names, "the second login joins the first session")
+                self.program("tmux", "echo 'server version mismatch' >&2; exit 1")
+                out = self.talk(shell, "echo still-$((40+2))", SSH_TTY="/dev/pts/x", PATH=f"{self.home}/.local/bin:{os.environ['PATH']}")
+                self.assertIn(b"still-42", out)
+                (self.home / ".local/bin/tmux").unlink()
+
+    def test_inside_tmux_the_terminal_keeps_its_name(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.assertIn(b"T=tmux-256color", self.talk(shell, "echo T=$TERM", TMUX="x,1,0", TERM="tmux-256color"))
+                self.assertIn(b"T=xterm-256color", self.talk(shell, "echo T=$TERM", TERM="xterm-ghostty"))
+
+    def test_a_script_gets_nothing(self):
+        for shell in SHELLS:
+            done = subprocess.run([shell, "-c", ". ~/.config/zening/shell.sh; type zen"], env=self.env(shell), capture_output=True, text=True)
+            self.assertNotEqual(done.returncode, 0)
+
+
+class Fleet(Home):
+    """bootstrap.sh and sync-fleet.sh with an ssh that runs everything here, and GitHub played by two local repos."""
+
+    def setUp(self):
+        super().setUp()
+        self.git = lambda *a, cwd=self.home: subprocess.run(["git", *a], cwd=cwd, env=self.env(), check=True, capture_output=True, text=True).stdout.strip()
+        (self.home / ".gitconfig").write_text(f"""[user]
+name = T
+email = t@example.com
+[init]
+defaultBranch = main
+[url "{self.home}/hub/"]
+insteadOf = https://github.com/roundzero-ai/
+""")
+        for name in ("rz-tui-zening", "rz-tmux-zengarden"):
+            hub = self.home / "hub" / f"{name}.git"
+            shutil.copytree(REPO.parent / name, hub, ignore=shutil.ignore_patterns(".git", ".cache", "__pycache__"), symlinks=True)
+            self.git("init", "-q", cwd=hub)
+            self.git("add", "-A", cwd=hub)
+            self.git("commit", "-qm", "x", cwd=hub)
+        (self.home / "bin").mkdir()
+        self.ssh("exec bash -c \"$1\"")
+        (self.home / ".config/zening").mkdir(parents=True)
+        (self.home / ".config/zening/machines").write_text("mini=me@mini.example --headless  # a comment\n")
+        self.checkout = self.home / "Workspace/rz-tui-zening"
+
+    def ssh(self, last):
+        (self.home / "bin/ssh").write_text(f"""#!/bin/bash
+while [[ "$1" == -* ]]; do shift 2; done
+shift
+{last}
+""")
+        (self.home / "bin/ssh").chmod(0o755)
+
+    def sync(self, *args):
+        env = self.env()
+        env["PATH"] = f"{self.home}/bin:{env['PATH']}"
+        done = subprocess.run(["bash", str(REPO / "sync-fleet.sh"), *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_from_nothing_to_current_and_back_behind(self):
+        code, out = self.sync("--check")
+        self.assertEqual((code, "never set up" in out), (1, True), out)
+        code, out = self.sync()
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"mini +current")
+        self.assertEqual(self.sync("--check")[0], 0)
+        self.git("commit", "-q", "--allow-empty", "-m", "newer", cwd=self.home / "hub/rz-tui-zening.git")
+        code, out = self.sync("--check")
+        self.assertEqual((code, "BEHIND" in out), (1, True), out)
+        self.assertEqual(self.sync("nobody")[0], 1)
+
+    def test_the_machine_we_are_on_needs_no_ssh(self):
+        self.assertEqual(self.sync()[0], 0)
+        (self.home / ".config/zening/machines").write_text(f"me@{os.uname().nodename} --headless\n")
+        self.ssh("exit 255")
+        code, out = self.sync()
+        self.assertEqual(code, 0, out)
+
+    def test_the_old_folder_moves_and_own_changes_stay(self):
+        old = self.home / "Workspace/tui-zening"
+        self.git("clone", "-q", "https://github.com/roundzero-ai/rz-tui-zening.git", str(old))
+        self.assertEqual(self.sync()[0], 0)
+        self.assertFalse(old.exists())
+        (self.checkout / "config/nanorc").write_text("mine\n")
+        code, out = self.sync()
+        self.assertEqual((code, "left alone" in out), (1, True), out)
+        self.assertEqual((self.checkout / "config/nanorc").read_text(), "mine\n")
+
+    def test_a_failure_is_never_called_current(self):
+        self.assertEqual(self.sync()[0], 0)
+        self.ssh('case "$1" in *machines.new*) exit 1 ;; esac; exec bash -c "$1"')
+        code, out = self.sync()
+        self.assertEqual((code, "FAILED" in out), (1, True), out)
+        self.ssh("exit 255")
+        code, out = self.sync("--check")
+        self.assertEqual((code, "no connection" in out), (1, True), out)
+
+
+if __name__ == "__main__":
+    unittest.main()

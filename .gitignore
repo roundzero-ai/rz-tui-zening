@@ -1,2 +1,3 @@
-/.cache/tmux-zengarden/
+/.cache/
 /machines.local
+__pycache__/

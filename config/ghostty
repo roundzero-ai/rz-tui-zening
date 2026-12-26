@@ -28,6 +28,8 @@ window-decoration      = true
 window-padding-balance = true
 window-save-state      = always
 
+# Alt+key is the whole tmux layer: say it here, not by keyboard layout
+macos-option-as-alt  = true
 macos-titlebar-style = transparent
 background-opacity   = 0.8
 background-blur      = 90

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 #  tui_zening — terminal environment setup
-#  Brings MacBook Pro, Mac Studio, DGX Spark GB10, and Ubuntu
-#  machines into a consistent terminal state.
+#  Brings Macs and Linux machines into one consistent terminal state.
 #
 #  Safe to run repeatedly — all steps are idempotent.
 #
@@ -14,7 +13,7 @@
 #    --no-ghostty   Skip Ghostty installation and config
 #    --no-fonts     Skip font installation
 #    --yazi         Install yazi + lazygit integration (opt-in)
-#    --local        Use sibling ../tmux-zengarden checkout instead of
+#    --local        Use the checkout ../rz-tmux-zengarden instead of
 #                   the GitHub cache (test unpushed changes end-to-end)
 #    --dry-run      Report what would be installed/patched; change nothing
 #
@@ -55,7 +54,7 @@ for arg in "$@"; do
         --yazi)       INSTALL_YAZI=true ;;
         --local)      LOCAL_MODE=true ;;
         --dry-run)    DRY_RUN=true ;;
-        -h|--help)    grep '^#' "$0" | sed -n '2,22p'; exit 0 ;;
+        -h|--help)    grep '^#' "$0" | sed -n '2,21p'; exit 0 ;;
         *)            die "Unknown option: $arg (see --help)" ;;
     esac
 done
@@ -73,7 +72,7 @@ echo "     ██║   ██║   ██║██║     ███╔╝  █�
 echo "     ██║   ╚██████╔╝██║    ███████╗███████╗██║ ╚████║██║██║ ╚████║╚██████╔╝"
 echo "     ╚═╝    ╚═════╝ ╚═╝    ╚══════╝╚══════╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═══╝ ╚═════╝ "
 echo -e "${RESET}"
-echo "  Ghostty · oh-my-posh · tmux ZenGarden — Mac + DGX Spark"
+echo "  Ghostty · oh-my-posh · tmux ZenGarden"
 [[ "$HEADLESS" == true ]] && echo -e "  ${YELLOW}Headless mode — Ghostty and fonts skipped${RESET}"
 [[ "$DRY_RUN"  == true ]] && echo -e "  ${MAGENTA}Dry-run mode — nothing will be changed${RESET}"
 echo ""
@@ -82,7 +81,7 @@ echo ""
 detect_platform
 setup_package_manager          # Linux only (no-op on macOS)
 install_homebrew               # macOS only (no-op on Linux)
-install_core_packages          # git, curl, unzip, nano, tmux
+install_core_packages          # git, curl, nano, tmux
 install_oh_my_posh
 install_zsh_autosuggestions
 install_fonts
@@ -92,7 +91,8 @@ deploy_zengarden               # ~/.tmux.conf + ~/.tmux/scripts + live reload
 deploy_posh_theme              # config/oh-my-posh.json → ~/.config/oh-my-posh/
 deploy_file "$SCRIPT_DIR/config/nanorc" "$HOME/.nanorc" "nanorc"
 setup_yazi                     # opt-in via --yazi
-patch_shell_rc
+patch_shell_rc                 # ~/.config/zening/shell.sh + one line in the RC file
+write_version
 
 # ── Done ──────────────────────────────────────────────────────
 echo ""
@@ -102,31 +102,8 @@ if [[ "$DRY_RUN" == true ]]; then
 fi
 success "All done!"
 echo ""
-echo -e "  ${BOLD}Deployed:${RESET}"
-echo "  tmux ZenGarden    ~/.tmux.conf  (github.com/roundzero-ai/tmux-zengarden)"
-echo "  oh-my-posh theme  $OMP_CONFIG"
-[[ "$SKIP_GHOSTTY" == false ]] && echo "  Ghostty config    $GHOSTTY_CONF (+ zengarden-keys.conf)"
-echo "  nanorc            ~/.nanorc"
-[[ "$INSTALL_YAZI" == true ]] && echo "  yazi              $(command -v yazi 2>/dev/null || echo '~/.local/bin/yazi')"
-[[ "$INSTALL_YAZI" == true ]] && echo "  lazygit           $(command -v lazygit 2>/dev/null || echo '~/.local/bin/lazygit')"
-[[ "$INSTALL_YAZI" == true ]] && echo "  yazi config       ~/.config/yazi/"
-echo ""
-echo -e "  ${BOLD}Next steps:${RESET}"
-[[ "$SKIP_GHOSTTY" == false && "$OS" == "Darwin" ]] && echo "  • Restart Ghostty to apply transparency and font settings"
-[[ "$SKIP_GHOSTTY" == false && "$OS" == "Linux" ]]  && echo "  • Launch Ghostty from your desktop environment"
-echo "  • Reload shell:  source $RC_FILE"
-echo "  • Start tmux:    tmux new -s \"\$(hostname -s)\""
-[[ "$INSTALL_YAZI" == true ]] && echo "  • Launch yazi:   y   (or 'yazi' to skip CWD change on exit)"
-[[ "$INSTALL_YAZI" == true ]] && echo "  • In yazi, press g then l to open lazygit"
-echo ""
-echo -e "  ${BOLD}Tmux key bindings:${RESET}"
-echo "  Prefix: Ctrl-Space  |  Pane nav: Alt+h/j/k/l  |  Split: prefix+\\ / prefix+-"
-echo "  Bottom pane 25%: prefix+=  |  Right pane 33%: prefix+/"
-echo "  Resize: prefix+Arrow keys  |  Windows: Alt+1-9  |  Zoom: prefix+z"
-echo "  Window cycle: Alt+Tab"
-echo "  Nested tmux: F12 (REMOTE mode) or Ctrl+Alt combos (inner without REMOTE)"
-echo "  Inner window select: Ctrl+Alt+1-9  |  Inner cycle: Ctrl+Alt+Tab"
-echo "  Inner new window: prefix+Ctrl+c  |  Inner close pane: prefix+Ctrl+x"
-echo ""
-echo "  Full keybinding reference: github.com/roundzero-ai/tmux-zengarden"
+[[ "$SKIP_GHOSTTY" == false ]] && echo "  • Ghostty: restart it, or Cmd+Shift+, to load the new config"
+echo "  • New shells have everything; this one after:  source $RC_FILE"
+echo "  • Keys on one page:  prefix ?  (prefix is Ctrl+Space), or: zen keys"
+[[ -r "$HOME/.config/zening/machines" ]] || echo "  • Machines for prefix s and sync-fleet.sh: see machines.example"
 echo ""

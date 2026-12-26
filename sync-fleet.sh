@@ -2,94 +2,103 @@
 # ============================================================
 #  tui_zening — fleet sync
 #
-#  Pushes the current GitHub main to every machine listed in
-#  machines.local: SSH in, clone-or-pull ~/Workspace/tui-zening,
-#  run setup.sh with that machine's flags.
+#  Brings every machine of your list to GitHub main, all at once:
+#  runs bootstrap.sh there (clone or pull, then setup.sh).
 #
 #  Usage:
-#    bash sync-fleet.sh              # all machines in machines.local
-#    bash sync-fleet.sh dgx-spark    # only targets whose ssh-target matches
+#    bash sync-fleet.sh               # all machines
+#    bash sync-fleet.sh mini big      # only those (part of a name is enough)
+#    bash sync-fleet.sh --check       # change nothing: who runs what
 #
-#  machines.local format (gitignored — see machines.example):
-#    <ssh-target> [setup.sh flags...]
-#    e.g.:  taozhang@mac-studio --headless
+#  The list is ~/.config/zening/machines (see machines.example), private and
+#  never in this repo. It is copied to each machine, so `prefix s` works there.
 #
-#  Requires: local commits already pushed (machines pull from GitHub),
-#  SSH access to each target. Uses ssh -t so sudo prompts work.
+#  Needs ssh keys on the machines. A machine that lacks a system package says so;
+#  run setup.sh once in a terminal there, for the sudo password.
 # ============================================================
 
 set -uo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOSTS_FILE="$SCRIPT_DIR/machines.local"
-REPO="https://github.com/roundzero-ai/tui-zening.git"
-REMOTE_DIR="\$HOME/Workspace/tui-zening"
-
-[[ -f "$HOSTS_FILE" ]] || {
-    echo "ERROR: $HOSTS_FILE not found."
-    echo "Create it from the template:  cp machines.example machines.local"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MACHINES="$HOME/.config/zening/machines"
+[[ -r "$MACHINES" ]] || MACHINES="$HERE/machines.local"      # the place until December 2026
+[[ -r "$MACHINES" ]] || {
+    echo "No list of machines yet:  mkdir -p ~/.config/zening && cp $HERE/machines.example ~/.config/zening/machines" >&2
     exit 1
 }
 
-# Warn (don't block) if local work hasn't reached GitHub — machines pull from there.
-if [[ -n "$(git -C "$SCRIPT_DIR" status --porcelain 2>/dev/null)" ]]; then
-    echo "[!] Working tree has uncommitted changes — machines will NOT get them (they pull GitHub main)."
+CHECK=false
+FILTER=()
+for arg in "$@"; do
+    case "$arg" in
+        --check) CHECK=true ;;
+        -*)      echo "Unknown option: $arg (there is only --check)" >&2; exit 2 ;;
+        *)       FILTER+=("$arg") ;;
+    esac
+done
+
+main_of() { git ls-remote "https://github.com/roundzero-ai/$1.git" refs/heads/main 2>/dev/null | cut -c1-7; }
+WANT="$(main_of rz-tui-zening) $(main_of rz-tmux-zengarden)"
+[[ "$WANT" =~ ^[0-9a-f]{7}\ [0-9a-f]{7}$ ]] || { echo "GitHub does not answer." >&2; exit 1; }
+if [[ "$CHECK" == false && "$(git -C "$HERE" rev-parse --short=7 HEAD 2>/dev/null)" != "${WANT% *}" ]]; then
+    echo "[!] This checkout is not GitHub main; the machines get GitHub main (${WANT% *})."
 fi
-if [[ -n "$(git -C "$SCRIPT_DIR" log origin/main..HEAD --oneline 2>/dev/null)" ]]; then
-    echo "[!] Local commits not pushed to origin/main — machines will NOT get them. Push first."
-fi
 
-FILTER=("$@")
+LOGS="$(mktemp -d)"
+trap 'rm -rf "$LOGS"' EXIT
 
-PASSED=()
-FAILED=()
+# On that machine; the one we are on is reached without ssh
+remote() {
+    local target="$1"
+    shift
+    if "$HOME/.tmux/scripts/zen.sh" here "$target" 2>/dev/null; then bash -c "$*"; else far "$target" "$@"; fi
+}
+far() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 "$@"; }
 
-# Read the hosts file on FD 3 so ssh keeps the terminal as stdin
-# (needed for -t / interactive sudo; plain `< file` would feed ssh the list).
-while IFS= read -r -u 3 line; do
-    # Strip comments and blank lines
-    line="${line%%#*}"
-    [[ -z "${line// /}" ]] && continue
+# One machine, in the background; the last line of its log is what the summary says
+one() {
+    local target="$1" flags="$2" version
+    if [[ "$CHECK" == false ]]; then
+        # shellcheck disable=SC2029  # the flags are meant for the far side
+        remote "$target" "ZEN_UNATTENDED=1 bash -s -- $flags" < "$HERE/bootstrap.sh" || { echo "FAILED (see above)"; return; }
+        remote "$target" 'cat > ~/.config/zening/machines.new && mv ~/.config/zening/machines.new ~/.config/zening/machines' < "$MACHINES" \
+            || { echo "FAILED to copy the list of machines"; return; }
+    fi
+    version=$(remote "$target" 'echo "version $(cat ~/.config/zening/version 2>/dev/null || echo none)"' | sed -n 's/^version //p')
+    case "$version" in
+        "")      echo "no connection" ;;
+        "$WANT") echo "current" ;;
+        none)    echo "never set up by this version" ;;
+        *)       echo "BEHIND: runs $version, main is $WANT" ;;
+    esac
+}
 
-    read -r target flags <<< "$line"
-
-    # Optional positional filters: only sync targets matching any argument
-    if [[ ${#FILTER[@]} -gt 0 ]]; then
+NAMES=()
+while read -r first flags; do
+    [[ -n "$first" ]] || continue
+    target=${first#*=}
+    name=${first%%=*}
+    if (( ${#FILTER[@]} )); then
         match=false
-        for f in "${FILTER[@]}"; do
-            [[ "$target" == *"$f"* ]] && match=true
-        done
-        [[ "$match" == false ]] && continue
+        for f in "${FILTER[@]}"; do [[ "$first" == *"$f"* ]] && match=true; done
+        [[ "$match" == true ]] || continue
     fi
+    one "$target" "$flags" > "$LOGS/${#NAMES[@]}" 2>&1 < /dev/null &
+    NAMES+=("$name")
+done < <(sed 's/#.*//' "$MACHINES")
+wait
 
-    echo ""
-    echo "════════════════════════════════════════════════════════"
-    echo "  ⇒ $target   (setup.sh ${flags:-<no flags>})"
-    echo "════════════════════════════════════════════════════════"
-
-    # shellcheck disable=SC2029  # REMOTE_DIR expands on the remote by design
-    if ssh -t -o ConnectTimeout=10 "$target" \
-        "set -e
-         if [ -d ${REMOTE_DIR}/.git ]; then
-             git -C ${REMOTE_DIR} pull --ff-only || { git -C ${REMOTE_DIR} fetch origin && git -C ${REMOTE_DIR} reset --hard origin/main; }
-         else
-             mkdir -p \$(dirname ${REMOTE_DIR})
-             git clone $REPO ${REMOTE_DIR}
-         fi
-         bash ${REMOTE_DIR}/setup.sh ${flags}"; then
-        PASSED+=("$target")
-    else
-        FAILED+=("$target")
+bad=0
+for i in "${!NAMES[@]}"; do
+    result=$(tail -n 1 "$LOGS/$i")
+    if [[ "$result" != current ]]; then
+        bad=$((bad + 1))
+        [[ "$CHECK" == false ]] && { echo "── ${NAMES[$i]}"; tail -n 25 "$LOGS/$i" | sed '$d'; }
     fi
-done 3< "$HOSTS_FILE"
-
+    # What a machine still needs by hand
+    [[ "$CHECK" == false ]] && grep -aE 'needs sudo|still has a changed' "$LOGS/$i" | sed "s/^/${NAMES[$i]}: /"
+done
 echo ""
-echo "════════════════════════════════════════════════════════"
-echo "  Fleet sync summary"
-echo "════════════════════════════════════════════════════════"
-for t in ${PASSED[@]+"${PASSED[@]}"}; do echo "  ok    $t"; done
-for t in ${FAILED[@]+"${FAILED[@]}"}; do echo "  FAIL  $t"; done
-[[ ${#PASSED[@]} -eq 0 && ${#FAILED[@]} -eq 0 ]] && echo "  (no machines matched)"
-
-[[ ${#FAILED[@]} -gt 0 ]] && exit 1
-exit 0
+for i in "${!NAMES[@]}"; do printf '  %-24s %s\n' "${NAMES[$i]}" "$(tail -n 1 "$LOGS/$i")"; done
+(( ${#NAMES[@]} )) || { echo "  No machine matched."; exit 1; }
+(( bad == 0 ))

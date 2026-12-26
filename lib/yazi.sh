@@ -3,7 +3,8 @@
 # (sourced by setup.sh)
 
 setup_yazi() {
-    [[ "$INSTALL_YAZI" == true ]] || return 0
+    # Asked for once is enough: where our config is, it stays current
+    [[ "$INSTALL_YAZI" == true ]] || grep -qs '^# yazi.toml — tui_zening' "$HOME/.config/yazi/yazi.toml" || return 0
 
     if command -v yazi &>/dev/null; then
         info "yazi — already installed."
@@ -21,18 +22,11 @@ setup_yazi() {
                 *) die "Unsupported arch for yazi binary: $ARCH. See https://github.com/sxyazi/yazi" ;;
             esac
             yazi_tmp="$(mktemp -d)"
-            if command -v unzip &>/dev/null; then
-                info "Downloading yazi (zip)..."
-                curl -fL "https://github.com/sxyazi/yazi/releases/latest/download/yazi-${yazi_arch}.zip" \
-                    -o "$yazi_tmp/yazi.zip"
-                unzip -q "$yazi_tmp/yazi.zip" -d "$yazi_tmp"
-            else
-                # Pi 4 without unzip: try tar.gz variant
-                info "Downloading yazi (tar.gz — unzip not available)..."
-                curl -fL "https://github.com/sxyazi/yazi/releases/latest/download/yazi-${yazi_arch}.tar.gz" \
-                    -o "$yazi_tmp/yazi.tar.gz"
-                tar -xzf "$yazi_tmp/yazi.tar.gz" -C "$yazi_tmp"
-            fi
+            curl -fL "https://github.com/sxyazi/yazi/releases/latest/download/yazi-${yazi_arch}.zip" \
+                -o "$yazi_tmp/yazi.zip"
+            # python3 is on every Ubuntu; unzip is not
+            if command -v unzip &>/dev/null; then unzip -q "$yazi_tmp/yazi.zip" -d "$yazi_tmp"
+            else python3 -m zipfile -e "$yazi_tmp/yazi.zip" "$yazi_tmp"; fi
             mkdir -p "$HOME/.local/bin"
             cp "$yazi_tmp/yazi-${yazi_arch}/yazi" "$HOME/.local/bin/yazi"
             chmod +x "$HOME/.local/bin/yazi"
@@ -51,7 +45,7 @@ setup_yazi() {
         if [[ "$OS" == "Darwin" ]]; then
             brew install lazygit
         else
-            if $PM_INSTALL lazygit 2>/dev/null && command -v lazygit &>/dev/null; then
+            if may_install && $PM_INSTALL lazygit 2>/dev/null && command -v lazygit &>/dev/null; then
                 success "lazygit installed via package manager."
             else
                 local lg_arch lg_tmp lg_version

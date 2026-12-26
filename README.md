@@ -1,29 +1,29 @@
 # tui_zening
 
-One-command terminal environment setup for consistent coding experience across **MacBook Pro**, **Mac Studio Ultra**, **NVIDIA DGX Spark GB10**, and **Ubuntu** machines (amd64/arm64).
+One-command terminal environment setup for a consistent coding experience across **Macs**, **NVIDIA DGX Spark**, **Jetson**, **Raspberry Pi** and **Ubuntu** machines (amd64/arm64).
 
 Installs and configures:
 - **Ghostty** — terminal (transparency, blur, font)
 - **oh-my-posh** — shell prompt (path · python · exit status)
-- **tmux ZenGarden** — modern tmux with colored tabs, mouse-clickable outer/inner tabs, system stats, vim navigation
+- **tmux ZenGarden** — modern tmux with colored tabs, mouse-clickable outer/inner tabs, system stats, vim navigation, marks for coding agents that wait for you
 
 ---
 
 ## Quick Start
 
-One-liner on a fresh machine (clones to `~/Workspace/tui-zening`, then runs setup):
+One-liner on a fresh machine (clones to `~/Workspace/rz-tui-zening`, then runs setup):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/roundzero-ai/tui-zening/main/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash
 # headless server:
-curl -fsSL https://raw.githubusercontent.com/roundzero-ai/tui-zening/main/bootstrap.sh | bash -s -- --headless
+curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash -s -- --headless
 ```
 
 Or manually:
 
 ```bash
-git clone https://github.com/roundzero-ai/tui-zening.git
-cd tui-zening
+git clone https://github.com/roundzero-ai/rz-tui-zening.git
+cd rz-tui-zening
 bash setup.sh
 ```
 
@@ -47,7 +47,7 @@ bash setup.sh [--headless] [--no-ghostty] [--no-fonts] [--yazi] [--local] [--dry
 | `--no-ghostty` | Skip Ghostty installation and config deployment |
 | `--no-fonts` | Skip JetBrainsMono Nerd Font installation |
 | `--yazi` | Install [yazi](https://github.com/sxyazi/yazi) + [lazygit](https://github.com/jesseduffield/lazygit), deploy yazi config to `~/.config/yazi/`, add `y` shell wrapper, and add in-yazi `g l` lazygit shortcut (opt-in) |
-| `--local` | Use a sibling `../tmux-zengarden` checkout instead of the GitHub cache — for testing unpushed tmux-zengarden changes end-to-end |
+| `--local` | Use a sibling `../rz-tmux-zengarden` checkout instead of the GitHub cache — for testing unpushed tmux-zengarden changes end-to-end |
 | `--dry-run` | Report every install/deploy/RC-patch that would happen without changing anything |
 
 ---
@@ -80,7 +80,7 @@ bash setup.sh --headless
 
 Or deploy from your MacBook (see also [Fleet Sync](#fleet-sync)):
 ```bash
-ssh mac-studio "curl -fsSL https://raw.githubusercontent.com/roundzero-ai/tui-zening/main/bootstrap.sh | bash -s -- --headless"
+ssh mac-studio "curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash -s -- --headless"
 ```
 
 ### DGX Spark GB10 (Ubuntu, bash)
@@ -133,7 +133,7 @@ The intended workflow:
 2. **Each tmux window** SSHs to a remote device
 3. **Remote device** runs inner tmux session named `hostname` (same rule — attach to any live session, else create one)
 
-Session naming is now unified across both local and SSH entry points: a single block in your RC file attaches to whatever tmux session is already live on the machine, or creates one named after the short hostname if none exists. No more `Main | …` vs `RZ-AI | …` split.
+One rule for both local and SSH entry points: attach to whatever tmux session is live on the machine, else create one named after the short hostname.
 
 Two ways to control the inner tmux:
 
@@ -144,75 +144,40 @@ Ghostty keybindings further reduce prefix-based inner operations to single keyst
 
 ---
 
-## What Gets Added to Your Shell RC
+## What Gets Added to Your Shell
 
-The script patches `~/.zshrc` (macOS/zsh) or `~/.bashrc` (Linux/bash). Each block is added only once — re-running is safe.
+One line in `~/.zshrc` or `~/.bashrc`:
 
-| Block | Marker used for deduplication |
+```bash
+[ -f "$HOME/.config/zening/shell.sh" ] && . "$HOME/.config/zening/shell.sh"  # tui_zening
+```
+
+Everything else is in [`config/shell.sh`](config/shell.sh), which each setup run replaces, so a fix reaches every machine. Your own
+settings stay in the RC file. The first run takes out the blocks that earlier versions pasted there (exact copies only; one you
+changed stays, and setup names it) and keeps a copy of the file beside it.
+
+| Part | What it does |
 |---|---|
-| `export TERM=xterm-256color` | `TERM=xterm-256color` |
-| `export CLICOLOR=1` | `CLICOLOR=1` (macOS only) |
-| `export PATH="$HOME/.local/bin:$PATH"` | `.local/bin` (Linux only) |
-| oh-my-posh prompt init | `oh-my-posh init` |
-| zsh-autosuggestions source | `zsh-autosuggestions.zsh` (zsh only) |
-| tmux auto-attach (unified Ghostty + SSH) | `tui_zening: auto-attach tmux` |
-| SSH mouse-tracking reset | `ssh_mouse_reset` |
-
-On upgrade, `setup.sh` also removes the two legacy blocks (`# Auto-attach or start tmux when opening a local Ghostty window` and `# Auto-attach or start tmux on SSH login`) before adding the unified one.
-
-### tmux Auto-Attach Behaviour
-
-A single block is appended to your RC file — same logic on macOS Ghostty and over SSH:
-
-```bash
-# tui_zening: auto-attach tmux on interactive Ghostty or SSH shell.
-# Attaches to any existing session if one is live; otherwise starts a new
-# one named after the short hostname.
-if [ -z "$TMUX" ] && [ -t 1 ] && { [ -n "$SSH_TTY" ] || [ "$TERM_PROGRAM" = "ghostty" ]; }; then
-  if tmux ls >/dev/null 2>&1; then
-    exec tmux attach
-  else
-    exec tmux new-session -s "$(hostname -s)"
-  fi
-fi
-```
-
-Resulting session name (when newly created): the short hostname, e.g. `macbook-pro`, `mac-studio`, or `dgx-spark`. If a session is already live (regardless of how it was named), the shell attaches to it instead of creating a duplicate.
-
-**SSH mouse-tracking reset** (added to `~/.zshrc` or `~/.bashrc`):
-```bash
-ssh() {
-    command ssh "$@"
-    printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l'
-}
-```
-
-Resets mouse tracking modes after every SSH exit to prevent raw escape sequences appearing when a remote tmux session drops unexpectedly.
+| tmux by itself | In Ghostty and over ssh: joins the live session, else starts one named after the machine. When tmux cannot start you get a plain shell. Once without: `ZEN_NO_TMUX=1` |
+| `ssh` | Clears leftover mouse codes after a lost connection. Keeps ssh's exit status and adds nothing to piped output, so scripts and agents can rely on it |
+| `zen` | `zen keys`, `zen go NAME`, `zen ssh TARGET` ([more](https://github.com/roundzero-ai/rz-tmux-zengarden#machines)) |
+| `y` | yazi, staying in the folder where you left it |
+| Long commands | 30 s or more (`ZEN_BELL_AFTER`): marks the window `●` if you are elsewhere |
+| History | 50,000 lines, written at once; a closed window loses nothing |
+| Prompt, suggestions | oh-my-posh; zsh-autosuggestions in zsh |
+| `TERM` | `xterm-256color` outside tmux; inside, tmux's own |
 
 ---
 
 ## tmux ZenGarden
 
-The tmux config is sourced from **[roundzero-ai/tmux-zengarden](https://github.com/roundzero-ai/tmux-zengarden)** — cloned into `./.cache/tmux-zengarden` on first run and updated on every subsequent run via `git pull`.
-
-### Status Bar
-
-```
- ≋ ZenGarden  user@host     1:project  2:folder>nvim  3:user@remote
-  session                   CPU 18% | UMA 8.2G/16G 51% | GPU 20%      14:35 Fri
-  session                   CPU 22% | RAM 12G/64G 19% | GPU 31% | VRAM 4.8G/16G 30%      14:35 Fri
-```
-
-- **Line 0** — Brand pill + identity (left) · Colored window tabs (right)
-- **Line 1** — Session pill (left) · cached CPU · RAM/UMA · GPU · VRAM · time (right)
-- **Window tab labels**: idle shell → `folder` · program running → `folder>program` · SSH → `user@host`
-- GPU stats: `top` + `vm_stat` + `ioreg` on Apple Silicon, `tegrastats` on Jetson/Orin, `top` + `free` + `nvidia-smi` on NVIDIA Linux; UMA machines render `CPU | UMA | GPU`, discrete NVIDIA hosts render `CPU | RAM | GPU | VRAM`
+The tmux config is sourced from **[roundzero-ai/rz-tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden)** — cloned into `./.cache/tmux-zengarden` on first run and updated on every subsequent run via `git pull`.
 
 ### Key Bindings
 
 The **canonical keybinding reference** — outer tmux, the inner Ctrl-key layer for
 nested tmux, and the Ghostty single-keystroke shortcuts — lives in
-**[tmux-zengarden's README](https://github.com/roundzero-ai/tmux-zengarden#key-bindings)**.
+**[tmux-zengarden's README](https://github.com/roundzero-ai/rz-tmux-zengarden#key-bindings)**.
 That repo owns the entire keymap (`tmux.conf` + `ghostty-keys.conf`); this repo
 only deploys it. The tables are intentionally not duplicated here.
 
@@ -221,10 +186,11 @@ The 30-second version:
 - Prefix is `Ctrl+Space`; pane nav `Alt+h/j/k/l`; windows `Alt+1..9` / `Alt+Tab`.
 - `Alt+<key>` in Ghostty = `prefix + <key>` on the **outer** tmux.
 - `Ctrl+Alt+<key>` in Ghostty targets the **inner** (SSH) tmux without leaving local control.
+- `Alt+a` goes to the next agent that waits for you, `Alt+s` to a machine; `prefix ?` shows all keys.
 - `F12` toggles full REMOTE passthrough to the inner tmux.
 
 Ghostty keybindings are deployed as `zengarden-keys.conf` next to the Ghostty
-config (see below) — sourced from `tmux-zengarden/ghostty-keys.conf`.
+config (see below) — sourced from `rz-tmux-zengarden/ghostty-keys.conf`.
 
 ---
 
@@ -268,7 +234,7 @@ macos-titlebar-style = transparent
 The blur + transparency is what makes tmux's `bg=default` pane backgrounds look frosted against the wallpaper.
 
 `config/ghostty` in this repo holds **appearance only**. All keybindings come from
-`tmux-zengarden/ghostty-keys.conf`, deployed alongside as `zengarden-keys.conf` and
+`rz-tmux-zengarden/ghostty-keys.conf`, deployed alongside as `zengarden-keys.conf` and
 pulled in by the `config-file = ?zengarden-keys.conf` include (the `?` keeps Ghostty
 booting even if the keys file is missing). That file also unbinds Ghostty's default
 `Ctrl+Tab` / `Ctrl+Shift+Tab` so `Ctrl+Alt+Tab` can cycle inner tmux windows.
@@ -302,7 +268,7 @@ What helps further (configure on your local Mac, not the remote):
 All steps are idempotent. To update one machine:
 
 ```bash
-cd ~/Workspace/tui-zening
+cd ~/Workspace/rz-tui-zening
 git pull
 bash setup.sh           # full
 bash setup.sh --headless  # headless
@@ -314,27 +280,26 @@ This will pull the latest `tmux-zengarden`, re-deploy configs, and skip already-
 
 ## Fleet Sync
 
-Update every machine in one shot from your Mac:
-
 ```bash
-cp machines.example machines.local   # once: list your hosts (gitignored)
-bash sync-fleet.sh                   # all machines
-bash sync-fleet.sh dgx-spark         # only targets matching "dgx-spark"
+mkdir -p ~/.config/zening && cp machines.example ~/.config/zening/machines   # once: list your machines
+bash sync-fleet.sh               # all of them, at the same time
+bash sync-fleet.sh studio        # only those whose name or target contains "studio"
+bash sync-fleet.sh --check       # change nothing: which machine runs what
 ```
 
-`machines.local` holds one `<ssh-target> [setup.sh flags...]` per line, e.g.
-`user@mac-studio --headless`. For each host, sync-fleet SSHes in,
-clones-or-pulls `~/Workspace/tui-zening`, and runs `setup.sh` with that host's
-flags. Machines pull from GitHub `main` — push your changes first (the script
-warns if local work hasn't been pushed).
+One `[name=]ssh-target [setup.sh flags...]` per line. The same list is the menu of `prefix s`, and is copied to every machine in it.
+It is private and stays out of this repo.
+
+Each machine gets GitHub `main`, so push first. No password is needed unless a system package is missing; sync names that machine,
+and `setup.sh` in a terminal there installs it. A checkout with changes of its own is left alone.
 
 ---
 
 ## Development
 
-- `bash verify.sh` — the verification gate (syntax, shellcheck, `--dry-run`
-  against a throwaway `$HOME`, repo invariants). CI runs the same script.
-- `bash setup.sh --local --dry-run` — test unpushed `../tmux-zengarden`
+- `bash verify.sh` — the verification gate: syntax, shellcheck, a dry run, nothing private, and end-to-end tests (a real setup in a
+  throwaway `$HOME`, real bash and zsh). CI runs the same script. Needs `../rz-tmux-zengarden` beside this checkout.
+- `bash setup.sh --local --dry-run` — test unpushed `../rz-tmux-zengarden`
   changes end-to-end without touching your system.
 - Agent workflow and cross-repo rules: see [CLAUDE.md](CLAUDE.md) (`AGENTS.md` links to it).
 
@@ -350,7 +315,7 @@ Installed opt-in via `--yazi`. Configures:
 | `~/.config/yazi/keymap.toml` | Custom keybindings (adds to defaults, never replaces) |
 | `~/.config/yazi/theme.toml` | Color theme stub (points to flavor docs) |
 
-The `y` shell function is added to your RC file — use it instead of `yazi` to automatically `cd` into the directory you were browsing when you quit.
+Use the `y` shell function instead of `yazi` to automatically `cd` into the directory you were browsing when you quit.
 
 `lazygit` is also installed, and is bound in yazi to `g l` (press `g`, then `l`) using a blocking shell command.
 
@@ -370,7 +335,7 @@ In lazygit, press `q` to return to yazi.
 | `.` | Toggle hidden files |
 | `c c` / `c d` / `c f` / `c n` | Copy full path / dir / filename / name-no-ext |
 | `, m` / `, s` / `, n` / `, e` | Sort by modified / size / natural / extension |
-| `g h` / `g d` / `g p` / `g c` / `g t` | Jump to home / Downloads / Projects / .config / /tmp |
+| `g h` / `g d` / `g w` / `g p` / `g c` / `g t` | Jump to home / Downloads / Workspace / Projects / .config / /tmp |
 | `g l` | Open lazygit (returns to yazi on quit) |
 | `Ctrl+t` | New tab (current directory) |
 | `←` / `→` | Parent dir / enter directory (arrow-key fallback) |
@@ -382,12 +347,13 @@ All default yazi bindings (`hjkl`, `q`, `y`/`x`/`p`, `d`, etc.) remain unchanged
 ## Project Structure
 
 ```
-tui-zening/
+rz-tui-zening/
 ├── setup.sh          # orchestrator — flags, ordering, summary
 ├── bootstrap.sh      # curl-able first-run entry (clone + setup)
-├── sync-fleet.sh     # update all machines in machines.local via SSH
+├── sync-fleet.sh     # update all machines via SSH, or --check them
 ├── verify.sh         # verification gate (also run by CI)
-├── machines.example  # template for machines.local (gitignored)
+├── machines.example  # template for ~/.config/zening/machines
+├── tests/            # end-to-end tests
 ├── lib/
 │   ├── log.sh        # logging, dry-run helpers, deploy_file
 │   ├── detect.sh     # OS/arch/shell detection, package-manager plumbing
@@ -395,8 +361,9 @@ tui-zening/
 │   ├── ghostty.sh    # Ghostty install + config deploy
 │   ├── zengarden.sh  # tmux-zengarden clone/update/--local + deploy
 │   ├── yazi.sh       # yazi + lazygit (opt-in)
-│   └── rc.sh         # idempotent shell-RC patching
+│   └── rc.sh         # the one line in the shell RC file
 ├── config/
+│   ├── shell.sh         # everything we do in bash and zsh
 │   ├── ghostty          # Ghostty appearance config (keybinds live in tmux-zengarden)
 │   ├── oh-my-posh.json  # prompt theme
 │   ├── nanorc           # nano editor config
@@ -409,4 +376,4 @@ tui-zening/
 ```
 
 tmux config, status scripts, and the full keymap (including Ghostty keybindings):
-→ **[roundzero-ai/tmux-zengarden](https://github.com/roundzero-ai/tmux-zengarden)**
+→ **[roundzero-ai/rz-tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden)**
