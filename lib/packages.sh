@@ -106,7 +106,7 @@ install_fonts() {
         return 0
     fi
     # macOS has no fc-list; its fonts are files in two folders
-    if { fc-list; ls "$HOME/Library/Fonts" /Library/Fonts; } 2>/dev/null | grep -qi "JetBrainsMono.*Nerd"; then
+    if { fc-list; ls "$HOME/Library/Fonts" /Library/Fonts || true; } 2>/dev/null | grep -qi "JetBrainsMono.*Nerd"; then
         info "JetBrainsMono Nerd Font — already installed."
         return 0
     fi

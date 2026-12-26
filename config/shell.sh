@@ -46,7 +46,12 @@ _zen_reset() {
 # area, colours and cursor, and drop what arrived in the meantime.
 _zen_lost() {
     local REPLY
-    printf '\033[?1049l\0337\033[r\0338\033[0m\033(B\017\033[0 q\033[<9u\r'
+    # Only if there is a full screen to leave: else the cursor would jump to where
+    # the last one began, and the prompt overwrite what you see
+    if [ -z "${TMUX_PANE:-}" ] || [ "$(tmux display-message -p -t "$TMUX_PANE" '#{alternate_on}' 2>/dev/null)" = 1 ]; then
+        printf '\033[?1049l'
+    fi
+    printf '\0337\033[r\0338\033[0m\033(B\017\033[0 q\033[<9u\r'
     _zen_reset
     [ -t 0 ] || return 0
     if [ -n "${ZSH_VERSION:-}" ]; then while read -r -s -k 1 -t 0.05; do :; done
@@ -56,10 +61,18 @@ _zen_lost() {
 # ssh with its own exit status: scripts and agents use this function too.
 # 255 is ssh's own end (connection lost, or ~.); above 128, killed.
 # (Written as `function` so that an alias of the same name is no syntax error; the alias wins.)
+# At the keyboard it also notices a dead connection (a closed lid, lost Wi-Fi) within
+# a minute instead of hanging, unless your ~/.ssh/config says how long.
 function ssh {
-    local code=0
+    local code=0 start=$SECONDS
+    if [ -t 0 ] && [ -t 1 ]; then
+        case "$(command ssh -G "$@" 2>/dev/null)" in *"serveraliveinterval 0"*) set -- -o ServerAliveInterval=15 "$@" ;; esac
+    fi
     TERM=xterm-256color command ssh "$@" || code=$?
-    [ "$code" -gt 128 ] && [ -t 1 ] && _zen_lost
+    if [ "$code" -gt 128 ] && [ -t 1 ]; then
+        _zen_lost
+        [ "$code" = 255 ] && [ $((SECONDS - start)) -gt 5 ] && printf '\033[2m(zen ssh NAME, or Option+s, connects again by itself)\033[0m\n'
+    fi
     return "$code"
 }
 
@@ -117,7 +130,15 @@ if [ -n "${ZSH_VERSION:-}" ]; then
     unset _zen_file
 else
     _zen_short "${HISTSIZE:-}" && HISTSIZE=50000
-    _zen_short "${HISTFILESIZE:-}" && HISTFILESIZE=50000
+    if _zen_short "${HISTFILESIZE:-}"; then
+        # The usual .bashrc sets 2000, and bash cuts ~/.bash_history at that very
+        # moment, before this line. So the long history has a file of its own.
+        if [ "${HISTFILE:-}" = "$HOME/.bash_history" ]; then
+            [ -e "$HISTFILE.long" ] || (umask 077; cat "$HISTFILE" > "$HISTFILE.long") 2>/dev/null
+            [ -w "$HISTFILE.long" ] && HISTFILE="$HISTFILE.long"
+        fi
+        HISTFILESIZE=50000
+    fi
     shopt -s histappend
     if [[ "${PS0:-}" != *_zen_start* ]]; then
         # PS0 is shown when a command starts; this expands to nothing but notes the time

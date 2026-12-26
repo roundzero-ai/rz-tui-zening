@@ -1,7 +1,7 @@
 # Your machines — copy to ~/.config/zening/machines and fill in:
 #     mkdir -p ~/.config/zening && cp machines.example ~/.config/zening/machines
 #
-# Used by `prefix s` in tmux (menu of machines), `zen go NAME`, and
+# Used by Option+s in tmux (menu of machines), `zen go NAME`, and
 # sync-fleet.sh, which also copies it to every machine in it.
 # Private: it never belongs in this repo.
 #
