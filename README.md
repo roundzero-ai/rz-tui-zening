@@ -216,7 +216,8 @@ bash setup.sh           # full
 bash setup.sh --headless  # headless
 ```
 
-This will pull the latest `tmux-zengarden`, re-deploy configs, and skip already-installed tools.
+This gets the latest `tmux-zengarden`, puts the configs in place and, on Linux, brings the programs in `~/.local/bin` to the versions of
+`lib/pins.txt`. A newer one stays, and so does one you installed elsewhere. On a Mac: `brew upgrade`.
 
 ---
 
@@ -299,6 +300,8 @@ rz-tui-zening/
 ├── lib/
 │   ├── log.sh        # logging, dry-run helpers, deploy_file
 │   ├── detect.sh     # OS/arch/shell detection, package-manager plumbing
+│   ├── download.sh  # programs for Linux, only with the right checksum
+│   ├── pins.txt     # their versions and checksums
 │   ├── packages.sh   # Homebrew, core tools, oh-my-posh, fonts
 │   ├── ghostty.sh    # Ghostty install + config deploy
 │   ├── zengarden.sh  # tmux-zengarden clone/update/--local + deploy
@@ -313,7 +316,7 @@ rz-tui-zening/
 │       ├── yazi.toml    # manager, preview, tasks settings
 │       ├── keymap.toml  # custom keybindings (prepend_keymap)
 │       └── theme.toml   # theme/flavor stub
-├── build/            # how our tmux for Linux is built
+├── build/            # our tmux for Linux; pins.sh brings lib/pins.txt up to date
 ├── AGENTS.md         # rules for coding agents, and the boundary (CLAUDE.md links here)
 ├── CONTRIBUTING.md
 └── README.md
@@ -326,8 +329,12 @@ tmux config, status scripts, and the full keymap (including Ghostty keybindings)
 
 ## Security
 
-- On Linux, tmux comes as our own build, checked by its SHA-256. The other programs come from Homebrew, the system's packages or, over
-  HTTPS, as the latest release of their makers, **without a fixed checksum**: oh-my-posh, the font, zsh-autosuggestions, yazi and lazygit.
+- **Nothing is installed that we do not know.** On Linux every downloaded program has a fixed version and SHA-256 sum in
+  [`lib/pins.txt`](lib/pins.txt): tmux, oh-my-posh, zsh-autosuggestions, the font, yazi, lazygit. A file with another sum is thrown away.
+  The rest comes signed from your system's packages or snap; on a Mac, Homebrew checks the sums.
+- New versions are taken over only when they are a week old, by a change to that file that is tested on new machines first. A weekly
+  check opens an issue when there are any.
+- What cannot be pinned: this repo itself, tmux-zengarden and Homebrew's installer come over HTTPS from GitHub as they are.
 - Setup uses `sudo` only for system packages. It sends nothing anywhere.
 - Found a weakness? Please report it [privately](https://github.com/roundzero-ai/rz-tui-zening/security/advisories/new).
 

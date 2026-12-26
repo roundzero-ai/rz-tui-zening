@@ -16,6 +16,7 @@ machine to the full state; re-runs are idempotent updates.
 | `lib/log.sh` | logging, `die`, dry-run `would`, `deploy_file` (backup + copy) |
 | `lib/detect.sh` | OS/arch/shell detection, sudo/package-manager plumbing, `install_pkg` |
 | `lib/packages.sh` | Homebrew, git/curl/nano, tmux, oh-my-posh, zsh-autosuggestions, fonts |
+| `lib/download.sh`, `lib/pins.txt` | every program downloaded on Linux: fixed version, fixed SHA-256; `bash build/pins.sh` renews them |
 | `lib/ghostty.sh` | Ghostty install + config deploy (incl. `zengarden-keys.conf`) |
 | `lib/zengarden.sh` | tmux-zengarden clone/update/`--local`, deploy, posh theme deploy |
 | `lib/yazi.sh` | yazi + lazygit (opt-in `--yazi`) |
@@ -55,6 +56,10 @@ machine to the full state; re-runs are idempotent updates.
   into the RC file: what was pasted there could not be updated.
 - An update needs no sudo and no terminal: call `may_install` only when a
   package is really missing.
+- On Linux nothing is downloaded but what `lib/pins.txt` names, through `fetch` in
+  `lib/download.sh`. No `curl … | bash`, no "latest". `verify.sh` enforces it.
+- Colours, marks and words: tmux-zengarden's AGENTS.md, "The look". Print with
+  `success`, `info`, `warn`, `die`, `would` of `lib/log.sh`; `verify.sh` checks the palette.
 - `--dry-run` must remain truthful and side-effect free: every mutation path
   in `lib/` is gated (`would "..."` + return). New mutations need the same
   gate — verify.sh runs a dry-run against a throwaway `$HOME` and fails if
