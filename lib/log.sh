@@ -21,16 +21,23 @@ would()   { echo -e "${MAGENTA}[dry-run]${RESET} would $1"; }
 # Usage: deploy_file <src> <dst> <label>
 deploy_file() {
     local src="$1" dst="$2" label="$3"
+    if cmp -s "$src" "$dst"; then
+        info "$label — up to date."
+        return 0
+    fi
     if [[ "$DRY_RUN" == true ]]; then
         would "deploy $label → $dst"
         return 0
     fi
     mkdir -p "$(dirname "$dst")"
-    if [[ -f "$dst" ]] && ! cmp -s "$src" "$dst"; then
-        local bak="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
+    if [[ -f "$dst" ]]; then
+        local bak
+        bak="${dst}.bak.$(date +%Y%m%d_%H%M%S)"
         cp "$dst" "$bak"
         info "$label backed up → $bak"
     fi
-    cp "$src" "$dst"
+    # By rename: a program reading the file sees the old or the new one, never half
+    cp "$src" "$dst.new"
+    mv -f "$dst.new" "$dst"
     success "$label deployed → $dst"
 }

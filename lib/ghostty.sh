@@ -26,31 +26,16 @@ setup_ghostty() {
         fi
         GHOSTTY_CONF_DIR="$HOME/Library/Application Support/com.mitchellh.ghostty"
     else
-        # Linux: try package manager first, then snap
-        if ! command -v ghostty &>/dev/null; then
-            if [[ "$DRY_RUN" == true ]]; then
-                would "install Ghostty (package manager, then snap fallback)"
-            # On headless Pi 4: skip PM/snap entirely (no sudo TTY available)
-            elif [[ ! -t 0 ]] && _is_raspi4; then
-                warn "Ghostty not available on headless Pi 4 (no sudo TTY) — skipping."
-                warn "Install manually: https://ghostty.org/docs/install/binary"
-                SKIP_GHOSTTY=true
-            else
-                info "Trying official Ghostty package..."
-                if $PM_INSTALL ghostty 2>/dev/null && command -v ghostty &>/dev/null; then
-                    success "Ghostty installed via package manager."
-                elif command -v snap &>/dev/null && [[ -t 0 || "$EUID" -eq 0 ]]; then
-                    info "Package manager failed — trying snap..."
-                    $SUDO snap install ghostty --classic
-                    success "Ghostty installed via snap."
-                else
-                    warn "Ghostty not available — skipping."
-                    warn "Install manually: https://ghostty.org/docs/install/binary"
-                    SKIP_GHOSTTY=true
-                fi
-            fi
-        else
+        # Linux: package manager first, then snap
+        if command -v ghostty &>/dev/null; then
             info "Ghostty — already installed."
+        elif [[ "$DRY_RUN" == true ]]; then
+            would "install Ghostty (package manager, then snap)"
+        elif may_install && { $PM_INSTALL ghostty 2>/dev/null || $SUDO snap install ghostty --classic; }; then
+            success "Ghostty installed."
+        else
+            warn "Ghostty not available — skipping. By hand: https://ghostty.org/docs/install/binary"
+            SKIP_GHOSTTY=true
         fi
         GHOSTTY_CONF_DIR="$HOME/.config/ghostty"
     fi

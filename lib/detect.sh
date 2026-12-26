@@ -6,6 +6,10 @@ detect_platform() {
     ARCH="$(uname -m)"
     [[ "$OS" == "Darwin" || "$OS" == "Linux" ]] || die "Unsupported OS: $OS"
 
+    # Over ssh without a terminal these are not on the PATH yet; without them
+    # every installed tool would look missing.
+    export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
     CURRENT_SHELL="$(basename "${SHELL:-bash}")"
     if [[ "$CURRENT_SHELL" == "zsh" ]]; then
         RC_FILE="$HOME/.zshrc"
@@ -14,39 +18,12 @@ detect_platform() {
         CURRENT_SHELL="bash"
     fi
 
-    info "Detected: $OS / $ARCH / $CURRENT_SHELL → patching $RC_FILE"
-}
-
-_is_raspi4() {
-    if [[ "$OS" == "Linux" ]] && [[ "$ARCH" == "aarch64" || "$ARCH" == "arm64" ]]; then
-        if grep -qi "raspberry pi" /proc/device-tree/model 2>/dev/null; then
-            return 0
-        fi
-    fi
-    return 1
+    info "Detected: $OS / $ARCH / $CURRENT_SHELL → $RC_FILE"
 }
 
 setup_package_manager() {
     [[ "$OS" == "Linux" ]] || return 0
-
-    if [[ "$EUID" -eq 0 ]]; then
-        SUDO=""
-    else
-        command -v sudo &>/dev/null || die "sudo is required on Linux when not running as root."
-        SUDO="sudo"
-        if [[ "$DRY_RUN" == false ]]; then
-            if [[ ! -t 0 ]] && ! _is_raspi4; then
-                die "This setup needs sudo but no interactive TTY is available. Re-run in a terminal or run as root."
-            fi
-            # Only pre-cache sudo credentials when a TTY is available (interactive sessions).
-            # On Pi 4 (headless), skip pre-caching; PM_INSTALL calls sudo on-demand per-package.
-            if [[ -t 0 ]]; then
-                info "Requesting sudo access..."
-                $SUDO -v
-            fi
-        fi
-    fi
-
+    [[ "$EUID" -eq 0 ]] || SUDO="sudo"
     export DEBIAN_FRONTEND=noninteractive
 
     if command -v apt-get &>/dev/null; then
@@ -61,48 +38,45 @@ setup_package_manager() {
     else
         die "No supported package manager found (apt, dnf, pacman)."
     fi
+}
 
-    PM_UPDATED=false
+# Whether a system package can be installed now. sudo is asked for here, when
+# something really is missing, so a plain update needs no password and no terminal.
+may_install() {
+    [[ "$OS" == "Darwin" || "$EUID" -eq 0 ]] && return 0
+    command -v sudo &>/dev/null || return 1
+    if [[ -t 0 ]]; then sudo -v; else sudo -n true 2>/dev/null; fi
 }
 
 run_pm_update_once() {
-    if [[ "$PM_UPDATED" == true ]]; then
-        return 0
-    fi
+    [[ "$PM_UPDATED" == true ]] && return 0
     info "Updating package index..."
     PM_UPDATED=true
-    if command -v timeout &>/dev/null; then
-        if ! timeout 300s bash -lc "$PM_UPDATE"; then
-            warn "Package index update timed out/failed after 5 minutes; continuing with existing package metadata."
-            return 1
-        fi
-    else
-        if ! eval "$PM_UPDATE"; then
-            warn "Package index update failed; continuing with existing package metadata."
-            return 1
-        fi
-    fi
-    return 0
+    # shellcheck disable=SC2086  # the words of PM_UPDATE are meant to split
+    if command -v timeout &>/dev/null; then timeout 300 $PM_UPDATE; else $PM_UPDATE; fi \
+        || warn "Package index update failed or took over 5 minutes; continuing with what is known."
 }
 
-# Install a package if its command is missing (dry-run aware).
+# Install a package if its command is missing.
+# Fails when it could not be installed; the caller decides whether that matters.
 install_pkg() {
     local cmd="$1" pkg="${2:-$1}"
-    if ! command -v "$cmd" &>/dev/null; then
-        if [[ "$DRY_RUN" == true ]]; then
-            would "install $pkg"
-            return 0
-        fi
-        info "Installing $pkg..."
-        if [[ "$OS" == "Darwin" ]]; then
-            brew install "$pkg"
-        else
-            if ! $PM_INSTALL "$pkg"; then
-                run_pm_update_once || true
-                $PM_INSTALL "$pkg"
-            fi
-        fi
-    else
+    if command -v "$cmd" &>/dev/null; then
         info "$cmd — already installed."
+        return 0
+    fi
+    if [[ "$DRY_RUN" == true ]]; then
+        would "install $pkg"
+        return 0
+    fi
+    if ! may_install; then
+        warn "$pkg is missing and needs sudo; run setup.sh once in a terminal on this machine."
+        return 1
+    fi
+    info "Installing $pkg..."
+    if [[ "$OS" == "Darwin" ]]; then
+        brew install "$pkg"
+    else
+        $PM_INSTALL "$pkg" || { run_pm_update_once; $PM_INSTALL "$pkg"; }
     fi
 }

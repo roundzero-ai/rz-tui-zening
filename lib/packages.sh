@@ -18,9 +18,8 @@ install_homebrew() {
 }
 
 install_core_packages() {
-    install_pkg git  git
-    install_pkg curl curl
-    [[ "$OS" == "Linux" ]] && install_pkg unzip unzip   # needed for yazi binary
+    install_pkg git  || die "git is needed."
+    install_pkg curl || die "curl is needed."
 
     # macOS ships pico 5.09 as /usr/bin/nano — it lacks bracketed paste support,
     # which causes multi-line paste into nano (inside tmux) to lose line breaks.
@@ -38,7 +37,7 @@ install_core_packages() {
         fi
     fi
 
-    install_pkg tmux tmux
+    install_pkg tmux || die "tmux is needed."
 }
 
 install_oh_my_posh() {
@@ -61,7 +60,7 @@ install_oh_my_posh() {
 }
 
 install_zsh_autosuggestions() {
-    ZSH_AUTOSUGGEST_SOURCE=""
+    ZSH_AUTOSUGGEST_SOURCE=""   # the line older versions put into the RC file; lib/rc.sh takes it out
     if [[ "$CURRENT_SHELL" != "zsh" ]]; then
         info "bash detected — skipping zsh-autosuggestions."
         return 0
@@ -106,7 +105,8 @@ install_fonts() {
         info "Skipping fonts."
         return 0
     fi
-    if fc-list 2>/dev/null | grep -qi "JetBrainsMono"; then
+    # macOS has no fc-list; its fonts are files in two folders
+    if { fc-list; ls "$HOME/Library/Fonts" /Library/Fonts; } 2>/dev/null | grep -qi "JetBrainsMono.*Nerd"; then
         info "JetBrainsMono Nerd Font — already installed."
         return 0
     fi

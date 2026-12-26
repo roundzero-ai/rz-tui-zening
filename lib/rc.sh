@@ -1,83 +1,32 @@
 # shellcheck shell=bash
-# lib/rc.sh — shell RC file patching, idempotent (sourced by setup.sh)
+# lib/rc.sh — the one line in the shell's RC file (sourced by setup.sh)
+#
+# Everything we do in a shell is in config/shell.sh, replaced on every run. The
+# RC file holds only the line that loads it. Until December 2026 the blocks were
+# pasted into the RC file itself, where no later version could reach them;
+# legacy_blocks lists them, so they can be taken out.
 
-patch_rc() {
-    local marker="$1" block="$2"
-    # Safety: ensure the marker appears in the block so future runs can detect it
-    if [[ "$block" != *"$marker"* ]]; then
-        die "patch_rc bug: marker '$marker' not found in block — would duplicate on every run"
-    fi
-    if grep -qF "$marker" "$RC_FILE" 2>/dev/null; then
-        info "$RC_FILE: '$marker' — already present."
-    elif [[ "$DRY_RUN" == true ]]; then
-        would "add '$marker' block to $RC_FILE"
-    else
-        info "$RC_FILE: adding '$marker'"
-        printf "\n%s\n" "$block" >> "$RC_FILE"
-    fi
-}
+RC_LINE='[ -f "$HOME/.config/zening/shell.sh" ] && . "$HOME/.config/zening/shell.sh"  # tui_zening'
 
-# Remove a previously-installed multi-line block delimited by its comment header
-# line through the first standalone `fi`. Used to migrate retired blocks.
-remove_rc_block() {
-    local header="$1"
-    [[ -f "$RC_FILE" ]] || return 0
-    if grep -qF "$header" "$RC_FILE"; then
-        if [[ "$DRY_RUN" == true ]]; then
-            would "remove legacy block '$header' from $RC_FILE"
-            return 0
-        fi
-        info "$RC_FILE: removing legacy block '$header'"
-        # sed -i.bak works on both GNU sed and BSD sed (macOS)
-        sed -i.bak "/^${header//\//\\/}\$/,/^fi\$/d" "$RC_FILE"
-        rm -f "${RC_FILE}.bak"
-    fi
-}
-
-patch_shell_rc() {
-    [[ "$DRY_RUN" == true ]] || touch "$RC_FILE"
-
-    # TERM — 256-color over SSH
-    patch_rc "TERM=xterm-256color" \
-'export TERM=xterm-256color'
-
-    # CLICOLOR — enable color ls on macOS (BSD ls uses CLICOLOR, not --color)
-    if [[ "$OS" == "Darwin" ]]; then
-        patch_rc "CLICOLOR=1" \
-'export CLICOLOR=1'
-    fi
-
-    # PATH — ~/.local/bin for oh-my-posh + yazi on Linux
-    if [[ "$OS" == "Linux" ]]; then
-        patch_rc ".local/bin" \
-'export PATH="$HOME/.local/bin:$PATH"'
-    fi
-
-    patch_rc "oh-my-posh init" \
-"# oh-my-posh shell prompt
-if [ \"\$TERM_PROGRAM\" != \"Apple_Terminal\" ]; then
-  eval \"\$(oh-my-posh init ${CURRENT_SHELL} --config ${OMP_CONFIG})\"
-fi"
-
-    # zsh-autosuggestions (zsh only)
-    if [[ -n "$ZSH_AUTOSUGGEST_SOURCE" ]]; then
-        patch_rc "zsh-autosuggestions.zsh" "$ZSH_AUTOSUGGEST_SOURCE"
-    fi
-
-    # tmux auto-attach: unified behavior for both local Ghostty and SSH sessions
-    #
-    # Behavior: on entering an interactive Ghostty or SSH shell, attach to any
-    # already-live tmux session on this machine. If no session exists, create one
-    # named after the short hostname. Single name, single attach rule — no more
-    # "Main | ..." vs "RZ-AI | ..." split.
-    #
-    # Migrate users who installed older versions of this script: drop the two
-    # legacy blocks before adding the new unified one.
-    remove_rc_block "# Auto-attach or start tmux when opening a local Ghostty window"
-    remove_rc_block "# Auto-attach or start tmux on SSH login"
-
-    patch_rc 'tui_zening: auto-attach tmux' \
-'# tui_zening: auto-attach tmux on interactive Ghostty or SSH shell.
+# Each block exactly as it was added, ended by a line with only %%
+legacy_blocks() {
+    cat <<BLOCKS
+export TERM=xterm-256color
+%%
+export CLICOLOR=1
+%%
+# oh-my-posh shell prompt
+if [ "\$TERM_PROGRAM" != "Apple_Terminal" ]; then
+  eval "\$(oh-my-posh init ${CURRENT_SHELL} --config ${HOME}/.config/oh-my-posh/zengarden.json)"
+fi
+%%
+eval "\$(oh-my-posh init ${CURRENT_SHELL} --config ~/.config/oh-my-posh/zengarden.json)"
+%%
+${ZSH_AUTOSUGGEST_SOURCE:-# none}
+%%
+BLOCKS
+    cat <<'BLOCKS'
+# tui_zening: auto-attach tmux on interactive Ghostty or SSH shell.
 # Attaches to any existing session if one is live; otherwise starts a new
 # one named after the short hostname.
 if [ -z "$TMUX" ] && [ -t 1 ] && { [ -n "$SSH_TTY" ] || [ "$TERM_PROGRAM" = "ghostty" ]; }; then
@@ -86,12 +35,9 @@ if [ -z "$TMUX" ] && [ -t 1 ] && { [ -n "$SSH_TTY" ] || [ "$TERM_PROGRAM" = "gho
   else
     exec tmux new-session -s "$(hostname -s)"
   fi
-fi'
-
-    # yazi `y` wrapper — changes shell CWD to directory yazi exits in
-    if [[ "$INSTALL_YAZI" == true ]]; then
-        patch_rc "yazi-cwd.XXXXXX" \
-'# yazi shell wrapper: `y` to launch yazi and cd into the last directory on exit
+fi
+%%
+# yazi shell wrapper: `y` to launch yazi and cd into the last directory on exit
 function y() {
     local tmp cwd
     tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
@@ -100,14 +46,53 @@ function y() {
         builtin cd -- "$cwd"
     fi
     rm -f -- "$tmp"
-}'
-    fi
-
-    # SSH mouse-reset wrapper — clears tmux mouse tracking on unexpected disconnect
-    patch_rc "ssh_mouse_reset" \
-'# ssh_mouse_reset — clear tmux mouse tracking after SSH disconnect
+}
+%%
+# ssh_mouse_reset — clear tmux mouse tracking after SSH disconnect
 ssh() {
     command ssh "$@"
-    printf '"'"'\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l'"'"'
-}'
+    printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l'
+}
+%%
+BLOCKS
+}
+
+patch_shell_rc() {
+    deploy_file "$SCRIPT_DIR/config/shell.sh" "$HOME/.config/zening/shell.sh" "shell settings"
+
+    local before='' after block='' line removed=0
+    [[ -f "$RC_FILE" ]] && before=$'\n'"$(cat "$RC_FILE")"$'\n'
+    after=$before
+
+    # Only exact copies go; a block you changed yourself stays
+    while IFS= read -r line; do
+        if [[ "$line" != '%%' ]]; then
+            block+="$line"$'\n'
+            continue
+        fi
+        if [[ "$after" == *$'\n'"$block"* ]]; then
+            after=${after/$'\n'"$block"/$'\n'}
+            removed=$((removed + 1))
+        fi
+        block=''
+    done <<< "$(legacy_blocks)"
+
+    [[ "$after" == *'# tui_zening'$'\n'* ]] || after+=$'\n'"$RC_LINE"$'\n'
+
+    if [[ "$after" == "$before" ]]; then
+        info "$RC_FILE: up to date."
+    elif [[ "$DRY_RUN" == true ]]; then
+        would "change $RC_FILE: take out $removed old block(s), load ~/.config/zening/shell.sh"
+    else
+        [[ -f "$RC_FILE" ]] && cp -p "$RC_FILE" "$RC_FILE.bak.$(date +%Y%m%d_%H%M%S)"
+        # Written into the same file, so a link and its permissions stay
+        printf '%s' "${after#$'\n'}" > "$RC_FILE"
+        success "$RC_FILE: $removed old block(s) taken out; loads ~/.config/zening/shell.sh (the old file is kept beside it)"
+    fi
+
+    for line in 'tui_zening: auto-attach tmux' 'ssh_mouse_reset' 'yazi-cwd.XXXXXX'; do
+        if [[ "$after" == *"$line"* ]]; then
+            warn "$RC_FILE still has a changed copy of the old block '$line'. It wins or loses by its position: please take it out by hand."
+        fi
+    done
 }
