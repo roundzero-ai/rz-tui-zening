@@ -141,6 +141,8 @@ class Setup(Home):
         login()
         self.assertEqual((version(bin_ / "tmux"), (bin_ / "tmux.next").exists()), ("tmux 3.8a", False))
         self.assertIn("already installed", self.setup_sh(tmux=True, PATH=path))
+        # As over "ssh host command", where ~/.local/bin is not in the PATH
+        self.assertIn("already installed", self.setup_sh(tmux=True, PATH=f"{old}:{os.environ['PATH']}"))
         # Nothing runs: in place at once
         subprocess.run([str(bin_ / "tmux"), "kill-server"], env=self.env(), capture_output=True)
         (bin_ / "tmux").unlink()
