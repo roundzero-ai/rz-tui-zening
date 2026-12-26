@@ -87,7 +87,7 @@ patch_shell_rc() {
     [[ "$after" == *'# tui_zening'$'\n'* ]] || after+=$'\n'"$RC_LINE"$'\n'
 
     if [[ "$after" == "$before" ]]; then
-        info "$RC_FILE: up to date."
+        success "$RC_FILE"
     elif [[ "$DRY_RUN" == true ]]; then
         would "change $RC_FILE: take out $removed old block(s), load ~/.config/zening/shell.sh"
     else

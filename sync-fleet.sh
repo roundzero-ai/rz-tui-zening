@@ -20,10 +20,11 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/lib/log.sh"
 MACHINES="$HOME/.config/zening/machines"
 [[ -r "$MACHINES" ]] || MACHINES="$HERE/machines.local"      # the place until December 2026
 [[ -r "$MACHINES" ]] || {
-    echo "No list of machines yet:  mkdir -p ~/.config/zening && cp $HERE/machines.example ~/.config/zening/machines" >&2
+    warn "No list of machines yet:  mkdir -p ~/.config/zening && cp $HERE/machines.example ~/.config/zening/machines" >&2
     exit 1
 }
 
@@ -32,16 +33,16 @@ FILTER=()
 for arg in "$@"; do
     case "$arg" in
         --check) CHECK=true ;;
-        -*)      echo "Unknown option: $arg (there is only --check)" >&2; exit 2 ;;
+        -*)      warn "Unknown option: $arg (there is only --check)" >&2; exit 2 ;;
         *)       FILTER+=("$arg") ;;
     esac
 done
 
 main_of() { git ls-remote "https://github.com/roundzero-ai/$1.git" refs/heads/main 2>/dev/null | cut -c1-7; }
 WANT="$(main_of rz-tui-zening) $(main_of rz-tmux-zengarden)"
-[[ "$WANT" =~ ^[0-9a-f]{7}\ [0-9a-f]{7}$ ]] || { echo "GitHub does not answer." >&2; exit 1; }
+[[ "$WANT" =~ ^[0-9a-f]{7}\ [0-9a-f]{7}$ ]] || { die "GitHub does not answer"; }
 if [[ "$CHECK" == false && "$(git -C "$HERE" rev-parse --short=7 HEAD 2>/dev/null)" != "${WANT% *}" ]]; then
-    echo "[!] This checkout is not GitHub main; the machines get GitHub main (${WANT% *})."
+    warn "This checkout is not GitHub main; the machines get GitHub main (${WANT% *})"
 fi
 
 LOGS="$(mktemp -d)"
@@ -60,16 +61,16 @@ one() {
     local target="$1" flags="$2" version
     if [[ "$CHECK" == false ]]; then
         # shellcheck disable=SC2029  # the flags are meant for the far side
-        remote "$target" "ZEN_UNATTENDED=1 bash -s -- $flags" < "$HERE/bootstrap.sh" || { echo "FAILED (see above)"; return; }
+        remote "$target" "ZEN_UNATTENDED=1 bash -s -- $flags" < "$HERE/bootstrap.sh" || { echo "✗ failed (see above)"; return; }
         remote "$target" 'cat > ~/.config/zening/machines.new && mv ~/.config/zening/machines.new ~/.config/zening/machines' < "$MACHINES" \
-            || { echo "FAILED to copy the list of machines"; return; }
+            || { echo "✗ the list of machines could not be copied"; return; }
     fi
     version=$(remote "$target" 'echo "version $(cat ~/.config/zening/version 2>/dev/null || echo none)"' | sed -n 's/^version //p')
     case "$version" in
-        "")      echo "no connection" ;;
-        "$WANT") echo "current" ;;
-        none)    echo "never set up by this version" ;;
-        *)       echo "BEHIND: runs $version, main is $WANT" ;;
+        "")      echo "✗ no connection" ;;
+        "$WANT") echo "✓ current" ;;
+        none)    echo "! never set up by this version" ;;
+        *)       echo "! behind: runs $version, main is $WANT" ;;
     esac
 }
 
@@ -91,7 +92,7 @@ wait
 bad=0
 for i in "${!NAMES[@]}"; do
     result=$(tail -n 1 "$LOGS/$i")
-    if [[ "$result" != current ]]; then
+    if [[ "$result" != "✓ current" ]]; then
         bad=$((bad + 1))
         [[ "$CHECK" == false ]] && { echo "── ${NAMES[$i]}"; tail -n 25 "$LOGS/$i" | sed '$d'; }
     fi
@@ -99,6 +100,10 @@ for i in "${!NAMES[@]}"; do
     [[ "$CHECK" == false ]] && grep -aE 'needs sudo|still has a changed' "$LOGS/$i" | sed "s/^/${NAMES[$i]}: /"
 done
 echo ""
-for i in "${!NAMES[@]}"; do printf '  %-24s %s\n' "${NAMES[$i]}" "$(tail -n 1 "$LOGS/$i")"; done
-(( ${#NAMES[@]} )) || { echo "  No machine matched."; exit 1; }
+for i in "${!NAMES[@]}"; do
+    result=$(tail -n 1 "$LOGS/$i")
+    text=$(printf '%-22s %s' "${NAMES[$i]}" "${result#[✓!✗] }")
+    case "$result" in ✓*) success "$text" ;; ✗*) echo "  ${CORAL}✗${RESET} $text" ;; *) warn "$text" ;; esac
+done
+(( ${#NAMES[@]} )) || { die "No machine of that name"; }
 (( bad == 0 ))

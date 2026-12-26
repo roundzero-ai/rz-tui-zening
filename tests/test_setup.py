@@ -3,6 +3,7 @@
 setup.sh --local really runs here, with ../rz-tmux-zengarden. TMUX_TMPDIR points into the throwaway folder, so the
 running tmux of the user is out of reach."""
 
+import hashlib
 import os
 import pty
 import re
@@ -140,18 +141,59 @@ class Setup(Home):
         (self.home / "running").unlink()
         login()
         self.assertEqual((version(bin_ / "tmux"), (bin_ / "tmux.next").exists()), ("tmux 3.8a", False))
-        self.assertIn("already installed", self.setup_sh(tmux=True, PATH=path))
+        self.assertIn("✓ tmux", self.setup_sh(tmux=True, PATH=path))
         # Yours is to stay: then none waits any longer either
         (bin_ / "tmux.next").write_text("x")
         self.setup_sh(PATH=path)
         self.assertFalse((bin_ / "tmux.next").exists())
         # As over "ssh host command", where ~/.local/bin is not in the PATH
-        self.assertIn("already installed", self.setup_sh(tmux=True, PATH=f"{old}:{os.environ['PATH']}"))
+        self.assertIn("✓ tmux", self.setup_sh(tmux=True, PATH=f"{old}:{os.environ['PATH']}"))
         # Nothing runs: in place at once
         subprocess.run([str(bin_ / "tmux"), "kill-server"], env=self.env(), capture_output=True)
         (bin_ / "tmux").unlink()
         self.setup_sh(tmux=True, PATH=path)
         self.assertEqual(version(bin_ / "tmux"), "tmux 3.8a")
+
+    def download(self, script, content):
+        """lib/download.sh for Linux with a pin of our own; curl is played by a script that hands out content."""
+        bin_, repo = self.home / "fake", self.home / "repo/lib"
+        for d in (bin_, repo):
+            d.mkdir(parents=True, exist_ok=True)
+        (bin_ / "curl").write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && cp ~/content "$2"; shift; done\n')
+        (bin_ / "curl").chmod(0o755)
+        good = "#!/bin/sh\necho 9.1.0\n"
+        (self.home / "content").write_text(good if content is None else content)
+        total = hashlib.sha256(good.encode()).hexdigest()
+        (repo / "pins.txt").write_text(f"oh-my-posh 9.1.0 {total} {'0' * 64}\n")
+        script = f"set -euo pipefail; SCRIPT_DIR=~/repo; DRY_RUN=false; ARCH=x86_64; source {REPO}/lib/log.sh; source {REPO}/lib/download.sh; {script}"
+        path = f"{self.home}/.local/bin:{bin_}:/usr/bin:/bin:/usr/sbin:/sbin"
+        return subprocess.run(["bash", "-c", script], env=self.env(PATH=path), capture_output=True, text=True)
+
+    def test_only_the_file_we_know_is_installed(self):
+        ours = self.home / ".local/bin/oh-my-posh"
+        bad = self.download("install_program oh-my-posh", "#!/bin/sh\ntouch ~/ran\necho 9.1.0\n")
+        self.assertIn("not the file we know", bad.stdout)
+        self.assertEqual((ours.exists(), (self.home / "ran").exists()), (False, False))
+        self.assertIn("nothing for riscv64", self.download("ARCH=riscv64; install_program oh-my-posh", None).stdout)
+        self.assertIn("✓ oh-my-posh 9.1.0", self.download("install_program oh-my-posh", None).stdout)
+        self.assertEqual(sorted(p.name for p in ours.parent.iterdir()), ["oh-my-posh"])
+
+    def test_older_is_replaced_newer_and_foreign_stay(self):
+        ours = self.home / ".local/bin/oh-my-posh"
+        ours.parent.mkdir(parents=True)
+        for version, after in (("9.0.12", "9.1.0"), ("11.0.0", "11.0.0")):
+            ours.write_text(f"#!/bin/sh\necho {version}\n")
+            ours.chmod(0o755)
+            self.download("install_program oh-my-posh", None)
+            self.assertEqual(subprocess.run([str(ours)], capture_output=True, text=True).stdout, after + "\n")
+        # A bad download leaves the old one in place
+        ours.write_text("#!/bin/sh\necho 9.0.12\n")
+        self.assertIn("9.0.12 stays", self.download("install_program oh-my-posh", "x").stdout)
+        self.assertIn("9.0.12", ours.read_text())
+        # One from elsewhere is not ours
+        ours.rename(self.home / "fake/oh-my-posh")
+        self.assertIn("✓ oh-my-posh 9.0.12", self.download("install_program oh-my-posh", None).stdout)
+        self.assertFalse(ours.exists())
 
     def test_a_changed_block_stays_and_is_named(self):
         rc = self.home / ".bashrc"
@@ -387,7 +429,7 @@ shift
         self.assertEqual(self.sync("--check")[0], 0)
         self.git("commit", "-q", "--allow-empty", "-m", "newer", cwd=self.home / "hub/rz-tui-zening.git")
         code, out = self.sync("--check")
-        self.assertEqual((code, "BEHIND" in out), (1, True), out)
+        self.assertEqual((code, "behind" in out), (1, True), out)
         self.assertEqual(self.sync("nobody")[0], 1)
 
     def test_the_machine_we_are_on_needs_no_ssh(self):
@@ -411,7 +453,7 @@ shift
         self.assertEqual(self.sync()[0], 0)
         self.ssh('case "$1" in *machines.new*) exit 1 ;; esac; exec bash -c "$1"')
         code, out = self.sync()
-        self.assertEqual((code, "FAILED" in out), (1, True), out)
+        self.assertEqual((code, "could not be copied" in out or "failed" in out), (1, True), out)
         self.ssh("exit 255")
         code, out = self.sync("--check")
         self.assertEqual((code, "no connection" in out), (1, True), out)

@@ -1,5 +1,5 @@
 # tmux for Linux machines whose own is older: built here from the official source, installed by lib/tmux.sh.
-# For a new version: change the two values, push, and put the printed checksums into lib/tmux.sh.
+# For a new version: change the two values, push, and put version and checksums into lib/pins.txt.
 name: tmux
 
 on:

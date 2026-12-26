@@ -18,7 +18,7 @@ detect_platform() {
         CURRENT_SHELL="bash"
     fi
 
-    info "Detected: $OS / $ARCH / $CURRENT_SHELL → $RC_FILE"
+    info "$OS, $ARCH, $CURRENT_SHELL"
 }
 
 setup_package_manager() {
@@ -53,7 +53,7 @@ may_sudo() {
 
 run_pm_update_once() {
     [[ "$PM_UPDATED" == true ]] && return 0
-    info "Updating package index..."
+    info "Updating package index"
     PM_UPDATED=true
     # shellcheck disable=SC2086  # the words of PM_UPDATE are meant to split
     if command -v timeout &>/dev/null; then timeout 300 $PM_UPDATE; else $PM_UPDATE; fi \
@@ -65,7 +65,7 @@ run_pm_update_once() {
 install_pkg() {
     local cmd="$1" pkg="${2:-$1}"
     if command -v "$cmd" &>/dev/null; then
-        info "$cmd — already installed."
+        success "$cmd"
         return 0
     fi
     if [[ "$DRY_RUN" == true ]]; then
@@ -76,7 +76,7 @@ install_pkg() {
         warn "$pkg is missing and needs sudo; run setup.sh once in a terminal on this machine."
         return 1
     fi
-    info "Installing $pkg..."
+    info "Installing $pkg"
     if [[ "$OS" == "Darwin" ]]; then
         brew install "$pkg"
     else

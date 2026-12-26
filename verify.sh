@@ -73,6 +73,15 @@ code=(setup.sh bootstrap.sh sync-fleet.sh lib/*.sh config/shell.sh)
 if found=$(grep -noE '(\$ZENGARDEN_DIR|\.tmux/scripts|tmux-zengarden)/[A-Za-z._-]+' "${code[@]}" | grep -vE '/(tmux\.conf|ghostty-keys\.conf|deploy\.sh|zen\.sh|\.git)$'); then
     fail "more of tmux-zengarden is used than its interface:"; echo "$found"
 else pass "uses only the interface of tmux-zengarden"; fi
+# On Linux only lib/download.sh fetches programs (Homebrew has checksums of its own)
+if found=$(grep -nE 'curl +-|wget |git clone' setup.sh lib/*.sh config/shell.sh | grep -vE '^lib/download\.sh|^[^:]+:[0-9]+: *#|Homebrew/install|ZENGARDEN_REPO'); then
+    fail "a download past lib/pins.txt:"; echo "$found"
+else pass "downloads only what lib/pins.txt names"; fi
+if bad=$(grep -v '^#' lib/pins.txt | grep -vE '^[A-Za-z-]+ +[0-9][0-9a-z.]* +[0-9a-f]{64} [0-9a-f]{64}$'); then fail "lib/pins.txt:"; echo "$bad"; else pass "every pin has its two checksums"; fi
+# The palette of tmux-zengarden (its AGENTS.md, "The look")
+if found=$(grep -noE '#[0-9a-fA-F]{6}\b|[34]8;5;[0-9]+' config/oh-my-posh.json config/shell.sh lib/*.sh bootstrap.sh | grep -vE '(#(5fafff|87d787|d7afff|ffaf00|ff5f5f|080808)|;(75|114|183|214|203|244))$'); then
+    fail "a colour outside the palette:"; echo "$found"
+else pass "one palette"; fi
 if found=$(grep -nE 'tmux +(-[A-Za-z]+ +)*(bind|bind-key|unbind|unbind-key|set|set-option|setw|set-window-option|set-hook|source|source-file) ' "${code[@]}" | grep -vE '^[^:]+:[0-9]+: *#'); then
     fail "tmux is configured here; that belongs to tmux-zengarden:"; echo "$found"
 else pass "sets no tmux option, binds no key"; fi

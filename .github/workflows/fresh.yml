@@ -24,14 +24,18 @@ jobs:
         image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']
         runner: [ubuntu-latest]
         password: ['']
+        full: ['']
         include:
           - { image: 'ubuntu:24.04', runner: ubuntu-24.04-arm }
+          - { image: 'ubuntu:24.04', runner: ubuntu-24.04-arm, full: 1 }
+          - { image: 'ubuntu:22.04', runner: ubuntu-latest, full: 1 }
+          - { image: 'fedora:latest', runner: ubuntu-latest, full: 1 }
           - { image: 'ubuntu:24.04', runner: ubuntu-latest, password: 1 }
           - { image: 'fedora:latest', runner: ubuntu-latest, password: 1 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
-      - run: git checkout -q -B main && docker run --rm -e PASSWORD=${{ matrix.password }} -v "$PWD:/repo:ro" ${{ matrix.image }} /repo/tests/fresh.sh
+      - run: git checkout -q -B main && docker run --rm -e PASSWORD=${{ matrix.password }} -e FULL=${{ matrix.full }} -v "$PWD:/repo:ro" ${{ matrix.image }} /repo/tests/fresh.sh
 
   mac:
     strategy:

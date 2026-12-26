@@ -8,17 +8,15 @@
 # new one waits as ~/.local/bin/tmux.next, and config/shell.sh puts it in place at
 # the first login without a running tmux. Nobody is locked out of their sessions.
 
-TMUX_VERSION="3.8a"
-TMUX_SHA256_x86_64="e6b98e06d33cc35eca88be11b12efb5b3d83cd8a7718020bf16aa223c7bb48d0"
-TMUX_SHA256_aarch64="8eb41fb2cf64d704c9fb6718d22edc4ff99b1322eee1c0c12052593ee5cb9e6c"
+TMUX_VERSION=$(pinned tmux)
 
 # Fails only when there is no tmux at all afterwards
 setup_tmux() {
-    local have sum new
+    local have new
     have="$(tmux -V 2>/dev/null | awk '{print $2}')"
-    if [[ -n "$have" && ( "$KEEP_TMUX" == true || "$(printf '%s\n%s\n' "$have" "$TMUX_VERSION" | sort -V | tail -1)" == "$have" ) ]]; then
+    if [[ -n "$have" ]] && { [[ "$KEEP_TMUX" == true ]] || newer_or_same "$have" "$TMUX_VERSION"; }; then
         [[ "$DRY_RUN" == true ]] || rm -f "$HOME/.local/bin/tmux.next"
-        info "tmux $have — already installed."
+        success "tmux $have"
         return 0
     fi
     if [[ "$("$HOME/.local/bin/tmux.next" -V 2>/dev/null)" == "tmux $TMUX_VERSION" ]]; then
@@ -30,26 +28,24 @@ setup_tmux() {
         warn "tmux $have is older than $TMUX_VERSION. When it suits you: brew upgrade tmux"
         return 0
     fi
-    sum="TMUX_SHA256_$ARCH"
-    if [[ -n "${!sum:-}" ]]; then
-        if [[ "$DRY_RUN" == true ]]; then would "install tmux $TMUX_VERSION → ~/.local/bin (now: ${have:-none})"; return 0; fi
-        info "Installing tmux $TMUX_VERSION (now: ${have:-none})..."
+    if [[ "$ARCH" == x86_64 || "$ARCH" == aarch64 ]]; then
+        if [[ "$DRY_RUN" == true ]]; then would "install tmux $TMUX_VERSION → ~/.local/bin ${have:+(now $have)}"; return 0; fi
+        info "Installing tmux $TMUX_VERSION ${have:+(now $have)}"
         mkdir -p "$HOME/.local/bin"
         new="$(mktemp "$HOME/.local/bin/.tmux.XXXXXX")"
-        if curl -fsSL --retry 3 -o "$new" "https://github.com/roundzero-ai/rz-tui-zening/releases/download/tmux-$TMUX_VERSION/tmux-$TMUX_VERSION-linux-$ARCH" \
-            && echo "${!sum}  $new" | sha256sum -c --quiet - \
-            && chmod 755 "$new" && [[ "$("$new" -V)" == "tmux $TMUX_VERSION" ]]; then
+        if fetch tmux "$new" && chmod 755 "$new" && [[ "$("$new" -V)" == "tmux $TMUX_VERSION" ]]; then
             if [[ -n "$have" ]] && tmux list-sessions &>/dev/null; then
                 mv -f "$new" "$HOME/.local/bin/tmux.next"
                 info "A tmux $have is running and stays; $TMUX_VERSION takes over at the first login after it has ended."
             else
                 mv -f "$new" "$HOME/.local/bin/tmux"
                 hash -r
+                success "tmux $TMUX_VERSION"
             fi
             return 0
         fi
         rm -f "$new"
-        warn "tmux $TMUX_VERSION could not be installed; ${have:+tmux $have stays}"
+        warn "tmux $TMUX_VERSION is not installed${have:+; $have stays}"
     fi
     [[ -n "$have" ]] || install_pkg tmux
 }
