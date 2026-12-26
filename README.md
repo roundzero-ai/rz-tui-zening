@@ -376,3 +376,10 @@ rz-tui-zening/
 
 tmux config, status scripts, and the full keymap (including Ghostty keybindings):
 → **[roundzero-ai/rz-tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden)**
+
+---
+
+## Licence
+
+[MIT](LICENSE). The programs that setup installs have licences of their own; those of what is linked into the tmux we build are in
+[its release](https://github.com/roundzero-ai/rz-tui-zening/releases/tag/tmux-3.8a) (`LICENSES-tmux.txt`).
