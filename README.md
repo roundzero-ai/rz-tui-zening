@@ -135,12 +135,11 @@ The intended workflow:
 
 One rule for both local and SSH entry points: attach to whatever tmux session is live on the machine, else create one named after the short hostname.
 
-Two ways to control the inner tmux:
+One rule for the keys:
 
-- **F12 REMOTE mode**: toggle on to pass ALL keys to inner tmux, toggle off to resume local control
-- **Ctrl-key layer**: add Ctrl to any outer binding to operate the inner tmux (REMOTE mode stays off)
-
-Ghostty keybindings further reduce prefix-based inner operations to single keystrokes.
+- `Alt+key`: the tmux in front of you
+- `Ctrl+Alt+key`: the tmux on the far machine; without one, the same as `Alt+key`
+- `F12` (REMOTE mode): all keys go to the far one, until `F12` again
 
 ---
 
@@ -175,19 +174,9 @@ The tmux config is sourced from **[roundzero-ai/rz-tmux-zengarden](https://githu
 
 ### Key Bindings
 
-The **canonical keybinding reference** — outer tmux, the inner Ctrl-key layer for
-nested tmux, and the Ghostty single-keystroke shortcuts — lives in
-**[tmux-zengarden's README](https://github.com/roundzero-ai/rz-tmux-zengarden#key-bindings)**.
-That repo owns the entire keymap (`tmux.conf` + `ghostty-keys.conf`); this repo
-only deploys it. The tables are intentionally not duplicated here.
-
-The 30-second version:
-
-- Prefix is `Ctrl+Space`; pane nav `Alt+h/j/k/l`; windows `Alt+1..9` / `Alt+Tab`.
-- `Alt+<key>` in Ghostty = `prefix + <key>` on the **outer** tmux.
-- `Ctrl+Alt+<key>` in Ghostty targets the **inner** (SSH) tmux without leaving local control.
-- `Alt+a` goes to the next agent that waits for you, `Alt+s` to a machine; `prefix ?` shows all keys.
-- `F12` toggles full REMOTE passthrough to the inner tmux.
+The rule is above; every key is in **[tmux-zengarden's README](https://github.com/roundzero-ai/rz-tmux-zengarden#key-bindings)**
+and, in tmux, under `Ctrl+Space ?`. That repo owns the keymap (`tmux.conf` + `ghostty-keys.conf`); this one only deploys it.
+To begin with: `Alt+a` goes to the next agent that waits for you, `Alt+s` to a machine, `Alt+1..9` to a window.
 
 Ghostty keybindings are deployed as `zengarden-keys.conf` next to the Ghostty
 config (see below) — sourced from `rz-tmux-zengarden/ghostty-keys.conf`.
@@ -259,7 +248,7 @@ What helps further (configure on your local Mac, not the remote):
    First SSH to a host pays the handshake cost; subsequent connections (including the ones tmux opens for new windows) reuse the existing channel.
 2. **TCP keepalive** — `ServerAliveInterval 30` above also prevents idle-disconnects that look like sudden lag spikes.
 3. **Compression** — only useful on slow links; on a LAN it adds CPU cost without benefit. Add `Compression yes` per-host if needed.
-4. **Avoid double-nested status bars** — if you SSH from a remote tmux back into another tmux, every keystroke crosses two status-redraw paths. Use F12 REMOTE mode or the Ctrl-key inner layer instead of opening yet another wrapping tmux.
+4. **Avoid double-nested status bars** — if you SSH from a remote tmux back into another tmux, every keystroke crosses two status-redraw paths. Use `Ctrl+Alt+key` or F12 REMOTE mode instead of opening yet another wrapping tmux.
 
 ---
 
