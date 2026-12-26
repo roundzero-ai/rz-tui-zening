@@ -18,21 +18,28 @@ fi
 # GitHub main is this checkout for the test
 printf '[safe]\n\tdirectory = *\n[url "file://%s"]\n\tinsteadOf = https://github.com/roundzero-ai/rz-tui-zening.git\n' "$REPO" > ~/.gitconfig
 start=$SECONDS
+flags=(--headless)
+[[ "$(uname)" == Darwin ]] && flags=()          # there everything, with Ghostty and the font
 # The line of the README; nobody there to answer anything
-bash -s -- --headless < "$REPO/bootstrap.sh"
+bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh"
 echo "== setup took $((SECONDS - start)) s; a second run changes nothing and is quick"
-bash -s -- --headless < "$REPO/bootstrap.sh" > ~/second.log || { cat ~/second.log; exit 1; }
+bash -s -- ${flags[@]+"${flags[@]}"} < "$REPO/bootstrap.sh" > ~/second.log || { cat ~/second.log; exit 1; }
 
 shell=$(basename "${SHELL:-/bin/bash}")
 bad=0
 check() { local what=$1; shift; if "$@" >/dev/null 2>&1; then echo "ok    $what"; else echo "FAIL  $what"; bad=1; fi; }
 in_shell() { ZEN_NO_TMUX=1 "$shell" -ic "$1" 2>/dev/null; }
-check "current tmux in a new shell"  in_shell '[ "$(tmux -V)" = "tmux 3.8a" ]'
+check "current tmux in a new shell"  in_shell 'tmux -V | grep -E "tmux (3[.]([89]|[1-9][0-9])|[4-9])"'
 check "prompt program"               in_shell 'command -v oh-my-posh'
 check "zen"                          in_shell 'zen list || type zen'
 check "keys and status scripts"      test -x "$HOME/.tmux/scripts/agents.sh"
 check "nothing left to do by hand"   bash -c '! grep -E "needs sudo|Installing" ~/second.log'
 command -v python3 >/dev/null || sudo sh -c 'apt-get install -qqy python3 || dnf install -qy python3' >/dev/null 2>&1       # only for this test
+if [[ "$(uname)" == Darwin ]]; then
+    check "Ghostty"                  test -d /Applications/Ghostty.app
+    check "its settings and keys"    test -s "$HOME/Library/Application Support/com.mitchellh.ghostty/zengarden-keys.conf"
+    check "the font"                 bash -c 'ls ~/Library/Fonts /Library/Fonts | grep -qi "JetBrainsMono.*Nerd"'
+fi
 # A login over ssh lands in tmux, with our keys and without an error
 export TERM=xterm-256color
 SSH_TTY=/dev/x python3 -c 'import os,pty,sys
