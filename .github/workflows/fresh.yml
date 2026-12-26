@@ -60,6 +60,7 @@ jobs:
         run: |
           sudo sysadminctl -addUser me -password new-machine -admin -shell /bin/zsh
           sudo createhomedir -c -u me >/dev/null
+          echo 'me ALL=(ALL) PASSWD: ALL' | sudo tee /etc/sudoers.d/zz-me >/dev/null       # administrators need none on GitHub's Macs
           cp -R "$PWD" /tmp/repo && chmod -R a+rX /tmp/repo
           expect /tmp/repo/tests/password.exp /tmp/repo
         timeout-minutes: 40
