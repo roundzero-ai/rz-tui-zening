@@ -85,6 +85,7 @@ The one-liner takes the same options, after `bash -s --`. On Linux, Ghostty come
 ¹ Distributions ship a tmux that is years old. On Linux (x86_64, aarch64) setup puts [our build](build/tmux.sh) of the official
 release into `~/.local/bin`, checked by its SHA-256 and without sudo; `--keep-tmux` leaves yours alone. While an old tmux runs,
 the new one waits and takes over at the first login after that has ended. On a Mac you are only told: `brew upgrade tmux`.
+A running tmux keeps the faults of its version until it ends, so setup also says when it is older than the installed one.
 
 ---
 

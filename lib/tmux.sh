@@ -10,6 +10,18 @@
 
 TMUX_VERSION=$(pinned tmux)
 
+# A tmux that runs keeps the faults of its version, also after an update: 3.6b once ended itself with every session
+# in it, days after 3.8a was installed. Newer Linux ones cannot even talk to an old one and say so.
+warn_old_server() {
+    local runs
+    if runs="$(tmux display-message -p '#{version}' 2>&1)"; then
+        [[ "$runs" =~ ^[0-9] && "$runs" != "$1" ]] || return 0
+        newer_or_same "$runs" "$1" && return 0
+    elif [[ "$runs" == *mismatch* || "$runs" == *unexpectedly* ]]; then runs="an older version"
+    else return 0; fi
+    warn "The running tmux is still $runs, with its known faults; $1 is installed. When nothing works in it: tmux kill-server, then a new window"
+}
+
 # Fails only when there is no tmux at all afterwards
 setup_tmux() {
     local have new
@@ -17,10 +29,11 @@ setup_tmux() {
     if [[ -n "$have" ]] && { [[ "$KEEP_TMUX" == true ]] || newer_or_same "$have" "$TMUX_VERSION"; }; then
         [[ "$DRY_RUN" == true ]] || rm -f "$HOME/.local/bin/tmux.next"
         success "tmux $have"
+        warn_old_server "$have"
         return 0
     fi
     if [[ "$("$HOME/.local/bin/tmux.next" -V 2>/dev/null)" == "tmux $TMUX_VERSION" ]]; then
-        info "tmux $TMUX_VERSION waits until the running tmux $have has ended."
+        warn "tmux $TMUX_VERSION waits until the running tmux $have has ended. When nothing works in it: tmux kill-server, then a new window"
         return 0
     fi
     if [[ "$OS" == "Darwin" ]]; then
