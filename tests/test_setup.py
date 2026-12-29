@@ -154,6 +154,18 @@ class Setup(Home):
         self.setup_sh(tmux=True, PATH=path)
         self.assertEqual(version(bin_ / "tmux"), "tmux 3.8a")
 
+    def test_a_running_tmux_older_than_the_installed_one_is_named(self):
+        """After an update the old one runs on, with its old faults."""
+        for answer, code, says in (("3.6b", 0, "still 3.6b"), ("3.8a", 0, ""), ("3.9", 0, ""), ("next-3.9", 0, ""),
+                                   ("server exited unexpectedly", 1, "still an older version"), ("no server running on /tmp/x", 1, "")):
+            with self.subTest(answer):
+                done = subprocess.run(["bash", "-c", f"""set -euo pipefail; cd '{REPO}'; SCRIPT_DIR=$PWD; . lib/log.sh; . lib/download.sh; . lib/tmux.sh
+                    tmux() {{ [[ "$1" = display-message ]] || echo "ALSO ASKED: $*"; echo "{answer}"; return {code}; }}
+                    warn_old_server 3.8a; echo done"""], env=self.env(), capture_output=True, text=True)
+                self.assertEqual((done.returncode, done.stderr, done.stdout.endswith("done\n")), (0, "", True))
+                self.assertEqual(done.stdout.count("\n"), 2 if says else 1, done.stdout)
+                self.assertIn(says, done.stdout)
+
     def download(self, script, content):
         """lib/download.sh for Linux with a pin of our own; curl is played by a script that hands out content."""
         bin_, repo = self.home / "fake", self.home / "repo/lib"
