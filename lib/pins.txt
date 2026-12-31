@@ -1,5 +1,7 @@
 # What setup downloads on Linux: exactly these versions, checked by these SHA-256 sums.
 # `bash build/pins.sh` moves all but tmux to the newest release that is at least a week old.
+# tmux 3.9 WAITS: it replaces popups by floating panes, and the key page (Option+i) and the question "Bring them back?" are popups.
+# No tmux of 3.9 or newer here before both have been tried with it. This holds for a Mac's `brew upgrade` too.
 # program              version  sha256 for x86_64                                                 sha256 for aarch64
 tmux                   3.8a     e6b98e06d33cc35eca88be11b12efb5b3d83cd8a7718020bf16aa223c7bb48d0 8eb41fb2cf64d704c9fb6718d22edc4ff99b1322eee1c0c12052593ee5cb9e6c
 oh-my-posh             33.4.2   87817a0cdc77ebb8d037784bc13544966e4a3010dd4f18ebf0ebcb306e284aa2 0b7624ee34f11d616d8d0f03a3762518d379b14e89d2d34928281975eccbd0f2
