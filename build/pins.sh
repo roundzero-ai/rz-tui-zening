@@ -62,5 +62,5 @@ LIST
 
 want=$(api tmux/tmux/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
 if newer_or_same "$(pinned tmux)" "$want"; then success "tmux $(pinned tmux)"
-else news=1; warn "tmux $want is out (pinned: $(pinned tmux)); see .github/workflows/tmux.yml"; fi
+else news=1; warn "tmux $want is out (pinned: $(pinned tmux)); read the note in lib/pins.txt first, then .github/workflows/tmux.yml"; fi
 [[ "$CHECK" == false ]] || exit "$news"
